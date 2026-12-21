@@ -79,14 +79,12 @@ func TestLs(t *testing.T) {
 	}
 	const want = `
 Running · 2
-
 ├─ ● dev-box
 │    incus · VM
 └─ ● web
      incus · container
 
 Stopped · 1
-
 └─ ○ sandbox
      smolvm · VM
 

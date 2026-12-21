@@ -72,7 +72,7 @@ func printGroups(w io.Writer, groups map[backend.State][]entry) error {
 		slices.SortFunc(group, func(a, b entry) int {
 			return cmp.Or(cmp.Compare(a.Name, b.Name), cmp.Compare(a.backendName, b.backendName))
 		})
-		fmt.Fprintf(&out, "\n%s · %d\n\n", stateLabel(state), len(group))
+		fmt.Fprintf(&out, "\n%s · %d\n", stateLabel(state), len(group))
 		for i, inst := range group {
 			branch, continuation := "├─", "│ "
 			if i == len(group)-1 {
