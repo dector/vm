@@ -7,7 +7,7 @@ import (
 	"github.com/urfave/cli/v3"
 
 	"vm/internal/backend"
-	"vm/internal/commands/info"
+	"vm/internal/commands/doctor"
 	"vm/internal/commands/ls"
 )
 
@@ -23,7 +23,7 @@ func New(deps Dependencies) *cli.Command {
 		},
 		Commands: []*cli.Command{
 			{Name: "version", Usage: "Print the version", Action: printVersion},
-			info.New(deps.Backends),
+			doctor.New(deps.Backends),
 			ls.New(deps.Backends),
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {

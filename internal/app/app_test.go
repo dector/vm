@@ -22,7 +22,7 @@ func (fakeBackend) List(context.Context) ([]backend.Instance, error) {
 	return nil, errors.New("unexpected list call")
 }
 
-func TestInfo(t *testing.T) {
+func TestDoctor(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
 		incus  bool
@@ -44,11 +44,11 @@ func TestInfo(t *testing.T) {
 			var output bytes.Buffer
 			cmd.Writer = &output
 
-			if err := cmd.Run(t.Context(), []string{"vm", "info"}); err != nil {
-				t.Fatalf("vm info: %v", err)
+			if err := cmd.Run(t.Context(), []string{"vm", "doctor"}); err != nil {
+				t.Fatalf("vm doctor: %v", err)
 			}
 			if got := output.String(); got != tc.want {
-				t.Errorf("vm info output = %q, want %q", got, tc.want)
+				t.Errorf("vm doctor output = %q, want %q", got, tc.want)
 			}
 		})
 	}

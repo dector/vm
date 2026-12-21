@@ -1,4 +1,4 @@
-package info
+package doctor
 
 import (
 	"context"
@@ -11,7 +11,7 @@ import (
 
 func New(backends []backend.VmBackend) *cli.Command {
 	return &cli.Command{
-		Name:  "info",
+		Name:  "doctor",
 		Usage: "Show backend availability",
 		Action: func(_ context.Context, cmd *cli.Command) error {
 			if _, err := fmt.Fprintln(cmd.Writer, "Backends:"); err != nil {
