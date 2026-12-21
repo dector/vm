@@ -8,6 +8,7 @@ import (
 
 	"vm/internal/backend"
 	"vm/internal/commands/doctor"
+	"vm/internal/commands/info"
 	"vm/internal/commands/ls"
 )
 
@@ -24,6 +25,7 @@ func New(deps Dependencies) *cli.Command {
 		Commands: []*cli.Command{
 			{Name: "version", Usage: "Print the version", Action: printVersion},
 			doctor.New(deps.Backends),
+			info.New(deps.Backends),
 			ls.New(deps.Backends),
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {

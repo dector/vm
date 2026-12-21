@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"vm/internal/app"
@@ -20,6 +21,10 @@ func (b fakeBackend) Name() string    { return b.name }
 func (b fakeBackend) Available() bool { return b.available }
 func (fakeBackend) List(context.Context) ([]backend.Instance, error) {
 	return nil, errors.New("unexpected list call")
+}
+
+func (fakeBackend) Info(context.Context, string) (backend.InstanceDetails, error) {
+	return backend.InstanceDetails{}, errors.New("unexpected info call")
 }
 
 func TestDoctor(t *testing.T) {
@@ -91,5 +96,64 @@ Stopped · 1
 `
 	if got := output.String(); got != want {
 		t.Errorf("vm ls output = %q, want %q", got, want)
+	}
+}
+
+func TestInfo(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		args       []string
+		infoFails  bool
+		wantOutput string
+		wantError  string
+	}{
+		{name: "unique", args: []string{"web"}, wantOutput: "Name: web\nBackend: incus\nKind: container\nState: running\n"},
+		{name: "ambiguous", args: []string{"dev"}, wantError: `instance "dev" is ambiguous: try dev@incus or dev@smolvm`},
+		{name: "qualified", args: []string{"dev@smolvm"}, wantOutput: "Name: dev\nBackend: smolvm\nKind: VM\nState: stopped\n"},
+		{name: "not found", args: []string{"missing"}, wantError: `instance "missing" not found`},
+		{name: "not on selected backend", args: []string{"web@smolvm"}, wantError: `instance "web@smolvm" not found`},
+		{name: "unknown backend", args: []string{"dev@other"}, wantError: `unknown backend "other"`},
+		{name: "unavailable backend", args: []string{"dev@unavailable"}, wantError: `backend "unavailable" is unavailable`},
+		{name: "no arguments", wantError: "usage: vm info <name>[@backend]"},
+		{name: "extra argument", args: []string{"dev", "web"}, wantError: "usage: vm info <name>[@backend]"},
+		{name: "empty machine name", args: []string{"@incus"}, wantError: "invalid instance name"},
+		{name: "empty backend name", args: []string{"dev@"}, wantError: "invalid instance name"},
+		{name: "multiple suffixes", args: []string{"dev@incus@smolvm"}, wantError: "invalid instance name"},
+		{name: "lookup failure prevents confirming uniqueness", args: []string{"web"}, infoFails: true, wantError: "broken: unexpected info call"},
+		{name: "qualified lookup skips other backends", args: []string{"web@incus"}, infoFails: true, wantOutput: "Name: web\nBackend: incus\nKind: container\nState: running\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cmd := app.New(app.Dependencies{
+				Backends: []backend.VmBackend{
+					fakeBackend{name: "unavailable"},
+					fakeBackend{name: "broken", available: tc.infoFails},
+					fake.Backend{
+						BackendName: "smolvm",
+						Instances:   []backend.Instance{{Name: "dev", Kind: backend.KindVM, State: backend.StateStopped}},
+					},
+					fake.Backend{
+						BackendName: "incus",
+						Instances: []backend.Instance{
+							{Name: "dev", Kind: backend.KindVM, State: backend.StateRunning},
+							{Name: "web", Kind: backend.KindContainer, State: backend.StateRunning},
+						},
+					},
+				},
+			})
+			var output bytes.Buffer
+			cmd.Writer = &output
+
+			err := cmd.Run(t.Context(), append([]string{"vm", "info"}, tc.args...))
+			if tc.wantError == "" {
+				if err != nil {
+					t.Fatalf("vm info: %v", err)
+				}
+			} else if err == nil || !strings.Contains(err.Error(), tc.wantError) {
+				t.Fatalf("vm info error = %v, want %q", err, tc.wantError)
+			}
+			if got := output.String(); got != tc.wantOutput {
+				t.Errorf("vm info output = %q, want %q", got, tc.wantOutput)
+			}
+		})
 	}
 }
