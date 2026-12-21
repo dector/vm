@@ -1,6 +1,11 @@
 package smolvm
 
-import "os/exec"
+import (
+	"context"
+	"os/exec"
+
+	"vm/internal/backend"
+)
 
 type Backend struct{}
 
@@ -11,4 +16,8 @@ func (Backend) Name() string {
 func (b Backend) Available() bool {
 	_, err := exec.LookPath(b.Name())
 	return err == nil
+}
+
+func (Backend) List(context.Context) ([]backend.Instance, error) {
+	return nil, backend.ErrListNotImplemented
 }

@@ -1,3 +1,10 @@
+task run {
+  description "Run the CLI with fake backends by default"
+
+  env VM_FAKE_BE="1" { expose; }
+  cmd "go run ./cli"
+}
+
 task build {
   description "Build binary"
 

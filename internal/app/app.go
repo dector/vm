@@ -8,6 +8,7 @@ import (
 
 	"vm/internal/backend"
 	"vm/internal/commands/info"
+	"vm/internal/commands/ls"
 )
 
 type Dependencies struct {
@@ -23,6 +24,7 @@ func New(deps Dependencies) *cli.Command {
 		Commands: []*cli.Command{
 			{Name: "version", Usage: "Print the version", Action: printVersion},
 			info.New(deps.Backends),
+			ls.New(deps.Backends),
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			if cmd.Bool("version") {
