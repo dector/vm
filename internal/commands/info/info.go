@@ -3,7 +3,6 @@ package info
 import (
 	"context"
 	"errors"
-	"fmt"
 
 	"github.com/urfave/cli/v3"
 
@@ -24,13 +23,7 @@ func New(backends []backend.VmBackend) *cli.Command {
 			if err != nil {
 				return err
 			}
-			state := string(details.State)
-			if details.State == backend.StateUnknown {
-				state = "unknown"
-			}
-			_, err = fmt.Fprintf(cmd.Writer, "Name: %s\nBackend: %s\nKind: %s\nState: %s\n",
-				details.Name, details.Backend, details.Kind, state)
-			return err
+			return render(cmd.Writer, details)
 		},
 	}
 }

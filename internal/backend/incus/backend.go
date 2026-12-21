@@ -21,7 +21,3 @@ func (b Backend) Available() bool {
 func (Backend) List(context.Context) ([]backend.Instance, error) {
 	return nil, backend.ErrListNotImplemented
 }
-
-func (Backend) Info(context.Context, string) (backend.InstanceDetails, error) {
-	return backend.InstanceDetails{}, backend.ErrInfoNotImplemented
-}

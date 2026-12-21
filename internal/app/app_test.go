@@ -107,9 +107,9 @@ func TestInfo(t *testing.T) {
 		wantOutput string
 		wantError  string
 	}{
-		{name: "unique", args: []string{"web"}, wantOutput: "Name: web\nBackend: incus\nKind: container\nState: running\n"},
+		{name: "unique", args: []string{"web"}, wantOutput: "web · incus · container · Running\n\nCPU      —\nMemory   —\nStorage  —\n"},
 		{name: "ambiguous", args: []string{"dev"}, wantError: `instance "dev" is ambiguous: try dev@incus or dev@smolvm`},
-		{name: "qualified", args: []string{"dev@smolvm"}, wantOutput: "Name: dev\nBackend: smolvm\nKind: VM\nState: stopped\n"},
+		{name: "qualified", args: []string{"dev@smolvm"}, wantOutput: "dev · smolvm · VM · Stopped\n\nCPU      —\nMemory   —\nStorage  —\n"},
 		{name: "not found", args: []string{"missing"}, wantError: `instance "missing" not found`},
 		{name: "not on selected backend", args: []string{"web@smolvm"}, wantError: `instance "web@smolvm" not found`},
 		{name: "unknown backend", args: []string{"dev@other"}, wantError: `unknown backend "other"`},
@@ -120,7 +120,7 @@ func TestInfo(t *testing.T) {
 		{name: "empty backend name", args: []string{"dev@"}, wantError: "invalid instance name"},
 		{name: "multiple suffixes", args: []string{"dev@incus@smolvm"}, wantError: "invalid instance name"},
 		{name: "lookup failure prevents confirming uniqueness", args: []string{"web"}, infoFails: true, wantError: "broken: unexpected info call"},
-		{name: "qualified lookup skips other backends", args: []string{"web@incus"}, infoFails: true, wantOutput: "Name: web\nBackend: incus\nKind: container\nState: running\n"},
+		{name: "qualified lookup skips other backends", args: []string{"web@incus"}, infoFails: true, wantOutput: "web · incus · container · Running\n\nCPU      —\nMemory   —\nStorage  —\n"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			cmd := app.New(app.Dependencies{

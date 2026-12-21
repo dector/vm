@@ -3,11 +3,11 @@ package backend
 import (
 	"context"
 	"errors"
+	"time"
 )
 
 var (
 	ErrListNotImplemented = errors.New("listing is not implemented")
-	ErrInfoNotImplemented = errors.New("instance info is not implemented")
 	ErrInstanceNotFound   = errors.New("instance not found")
 )
 
@@ -40,6 +40,27 @@ type Instance struct {
 // InstanceDetails is the backend's response for a single machine.
 type InstanceDetails struct {
 	Instance
+	CPUCount      int
+	CPUPinning    string
+	CPUAllowance  string
+	MemoryBytes   uint64
+	MemoryPercent string
+	Disks         []DiskCapacity
+	Image         string
+	CreatedAt     time.Time
+	IPAddresses   []string
+	Ports         []PortMapping
+}
+
+type DiskCapacity struct {
+	Name  string
+	Bytes uint64
+}
+
+type PortMapping struct {
+	Host     uint16
+	Guest    uint16
+	Protocol string
 }
 
 type VmBackend interface {
