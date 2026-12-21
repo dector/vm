@@ -65,13 +65,15 @@ func TestLs(t *testing.T) {
 			fakeBackend{name: "unavailable"},
 			fake.Backend{
 				BackendName: "smolvm",
-				Instances:   []backend.Instance{{Name: "sandbox", Kind: backend.KindVM, State: backend.StateStopped}},
+				Instances: []backend.InstanceDetails{
+					{Instance: backend.Instance{Name: "sandbox", Kind: backend.KindVM, State: backend.StateStopped}},
+				},
 			},
 			fake.Backend{
 				BackendName: "incus",
-				Instances: []backend.Instance{
-					{Name: "web", Kind: backend.KindContainer, State: backend.StateRunning},
-					{Name: "dev-box", Kind: backend.KindVM, State: backend.StateRunning},
+				Instances: []backend.InstanceDetails{
+					{Instance: backend.Instance{Name: "web", Kind: backend.KindContainer, State: backend.StateRunning}},
+					{Instance: backend.Instance{Name: "dev-box", Kind: backend.KindVM, State: backend.StateRunning}},
 				},
 			},
 		},
@@ -129,13 +131,15 @@ func TestInfo(t *testing.T) {
 					fakeBackend{name: "broken", available: tc.infoFails},
 					fake.Backend{
 						BackendName: "smolvm",
-						Instances:   []backend.Instance{{Name: "dev", Kind: backend.KindVM, State: backend.StateStopped}},
+						Instances: []backend.InstanceDetails{
+							{Instance: backend.Instance{Name: "dev", Kind: backend.KindVM, State: backend.StateStopped}},
+						},
 					},
 					fake.Backend{
 						BackendName: "incus",
-						Instances: []backend.Instance{
-							{Name: "dev", Kind: backend.KindVM, State: backend.StateRunning},
-							{Name: "web", Kind: backend.KindContainer, State: backend.StateRunning},
+						Instances: []backend.InstanceDetails{
+							{Instance: backend.Instance{Name: "dev", Kind: backend.KindVM, State: backend.StateRunning}},
+							{Instance: backend.Instance{Name: "web", Kind: backend.KindContainer, State: backend.StateRunning}},
 						},
 					},
 				},

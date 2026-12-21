@@ -8,7 +8,7 @@ import (
 
 type Backend struct {
 	BackendName string
-	Instances   []backend.Instance
+	Instances   []backend.InstanceDetails
 }
 
 func (b Backend) Name() string {
@@ -20,13 +20,17 @@ func (Backend) Available() bool {
 }
 
 func (b Backend) List(context.Context) ([]backend.Instance, error) {
-	return b.Instances, nil
+	instances := make([]backend.Instance, 0, len(b.Instances))
+	for _, details := range b.Instances {
+		instances = append(instances, details.Instance)
+	}
+	return instances, nil
 }
 
 func (b Backend) Info(_ context.Context, name string) (backend.InstanceDetails, error) {
-	for _, instance := range b.Instances {
-		if instance.Name == name {
-			return backend.InstanceDetails{Instance: instance}, nil
+	for _, details := range b.Instances {
+		if details.Name == name {
+			return details, nil
 		}
 	}
 	return backend.InstanceDetails{}, backend.ErrInstanceNotFound

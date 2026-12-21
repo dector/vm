@@ -22,21 +22,7 @@ func main() {
 
 func selectBackends(fakeMode string) []backend.VmBackend {
 	if fakeMode == "1" {
-		return []backend.VmBackend{
-			fake.Backend{
-				BackendName: "incus",
-				Instances: []backend.Instance{
-					{Name: "dev-box", Kind: backend.KindVM, State: backend.StateRunning},
-					{Name: "web", Kind: backend.KindContainer, State: backend.StateRunning},
-				},
-			},
-			fake.Backend{
-				BackendName: "smolvm",
-				Instances: []backend.Instance{
-					{Name: "sandbox", Kind: backend.KindVM, State: backend.StateStopped},
-				},
-			},
-		}
+		return fake.DemoBackends()
 	}
 	return []backend.VmBackend{incus.Backend{}, smolvm.Backend{}}
 }
