@@ -1,0 +1,11 @@
+task build {
+  description "Build binary"
+
+  env BUILD_TIME_UTC="date -u +%Y-%m-%dT%H:%M:%SZ" { execute; }
+
+  cmd #"""
+    go build -buildvcs=true \
+      -ldflags "-X vm/internal/app.buildTime=$BUILD_TIME_UTC" \
+      -o out/vm ./cli
+    """#
+}
