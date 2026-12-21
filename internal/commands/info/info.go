@@ -1,25 +1,32 @@
 package info
 
-import "os/exec"
+import (
+	"context"
+	"fmt"
 
-type Incus struct {
-	IsInstalled bool
-}
+	"github.com/urfave/cli/v3"
 
-type SmolVM struct {
-	IsInstalled bool
-}
+	"vm/internal/backend"
+)
 
-type Result struct {
-	Incus  Incus
-	SmolVM SmolVM
-}
-
-func Check() Result {
-	_, incusErr := exec.LookPath("incus")
-	_, smolVMErr := exec.LookPath("smolvm")
-	return Result{
-		Incus:  Incus{IsInstalled: incusErr == nil},
-		SmolVM: SmolVM{IsInstalled: smolVMErr == nil},
+func New(backends []backend.VmBackend) *cli.Command {
+	return &cli.Command{
+		Name:  "info",
+		Usage: "Show backend availability",
+		Action: func(_ context.Context, cmd *cli.Command) error {
+			if _, err := fmt.Fprintln(cmd.Writer, "Backends:"); err != nil {
+				return err
+			}
+			for _, b := range backends {
+				marker := "-"
+				if b.Available() {
+					marker = "+"
+				}
+				if _, err := fmt.Fprintf(cmd.Writer, "%s %s\n", marker, b.Name()); err != nil {
+					return err
+				}
+			}
+			return nil
+		},
 	}
 }

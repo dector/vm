@@ -6,10 +6,15 @@ import (
 
 	"github.com/urfave/cli/v3"
 
+	"vm/internal/backend"
 	"vm/internal/commands/info"
 )
 
-func New() *cli.Command {
+type Dependencies struct {
+	Backends []backend.VmBackend
+}
+
+func New(deps Dependencies) *cli.Command {
 	return &cli.Command{
 		Name: "vm",
 		Flags: []cli.Flag{
@@ -17,7 +22,7 @@ func New() *cli.Command {
 		},
 		Commands: []*cli.Command{
 			{Name: "version", Usage: "Print the version", Action: printVersion},
-			{Name: "info", Usage: "Show backend availability", Action: printInfo},
+			info.New(deps.Backends),
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			if cmd.Bool("version") {
@@ -27,18 +32,4 @@ func New() *cli.Command {
 			return err
 		},
 	}
-}
-
-func printInfo(_ context.Context, cmd *cli.Command) error {
-	result := info.Check()
-	_, err := fmt.Fprintf(cmd.Writer, "Backends:\n%s incus\n%s smolvm\n",
-		installationMarker(result.Incus.IsInstalled), installationMarker(result.SmolVM.IsInstalled))
-	return err
-}
-
-func installationMarker(isInstalled bool) string {
-	if isInstalled {
-		return "+"
-	}
-	return "-"
 }
