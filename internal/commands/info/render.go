@@ -69,7 +69,7 @@ func render(w io.Writer, details info.Details) error {
 	}
 
 	var out strings.Builder
-	fmt.Fprintf(&out, "%s · %s · %s · %s\n\n", details.Name, details.Backend, details.Kind, state)
+	fmt.Fprintf(&out, "%s · %s · %s · %s\n\n", details.Name, details.Backend.Name(), details.Kind, state)
 	row := func(label, value string) { fmt.Fprintf(&out, "%-9s%s\n", label, value) }
 	row("CPU", strings.Join(cpu, ", "))
 	row("Memory", memory)

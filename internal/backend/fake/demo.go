@@ -15,6 +15,10 @@ func DemoBackends() []backend.VmBackend {
 	return []backend.VmBackend{
 		Backend{
 			BackendName: "incus",
+			Shells: map[string][]string{
+				"dev-box": {"bash", "sh"},
+				"web":     {"bash", "sh"},
+			},
 			Instances: []backend.InstanceDetails{
 				{
 					Instance:    backend.Instance{Name: "dev-box", Kind: backend.KindVM, State: backend.StateRunning},
@@ -46,6 +50,9 @@ func DemoBackends() []backend.VmBackend {
 		},
 		Backend{
 			BackendName: "smolvm",
+			Shells: map[string][]string{
+				"dev": {"sh"},
+			},
 			Instances: []backend.InstanceDetails{
 				{
 					Instance:    backend.Instance{Name: "sandbox", Kind: backend.KindVM, State: backend.StateStopped},

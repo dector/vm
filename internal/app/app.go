@@ -10,6 +10,7 @@ import (
 	"vm/internal/commands/doctor"
 	"vm/internal/commands/info"
 	"vm/internal/commands/ls"
+	"vm/internal/commands/shell"
 )
 
 type Dependencies struct {
@@ -27,6 +28,7 @@ func New(deps Dependencies) *cli.Command {
 			doctor.New(deps.Backends),
 			info.New(deps.Backends),
 			ls.New(deps.Backends),
+			shell.New(deps.Backends),
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			if cmd.Bool("version") {

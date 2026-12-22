@@ -13,7 +13,7 @@ import (
 // Details describes a machine and the backend that provides it.
 type Details struct {
 	backend.InstanceDetails
-	Backend string
+	Backend backend.VmBackend
 }
 
 // Lookup resolves a machine by name or by name@backend.
@@ -46,7 +46,7 @@ func Lookup(ctx context.Context, backends []backend.VmBackend, target string) (D
 			errs = append(errs, fmt.Errorf("%s: %w", backendName, err))
 			continue
 		}
-		matches = append(matches, Details{InstanceDetails: details, Backend: backendName})
+		matches = append(matches, Details{InstanceDetails: details, Backend: b})
 	}
 
 	if qualified && !knownBackend {
@@ -55,7 +55,7 @@ func Lookup(ctx context.Context, backends []backend.VmBackend, target string) (D
 	if len(matches) > 1 {
 		var choices []string
 		for _, m := range matches {
-			choices = append(choices, m.Name+"@"+m.Backend)
+			choices = append(choices, m.Name+"@"+m.Backend.Name())
 		}
 		slices.Sort(choices)
 		return Details{}, fmt.Errorf("instance %q is ambiguous: try %s", target, strings.Join(choices, " or "))
