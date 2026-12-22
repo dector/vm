@@ -9,6 +9,7 @@ import (
 	"vm/internal/backend"
 	"vm/internal/commands/doctor"
 	"vm/internal/commands/info"
+	"vm/internal/commands/lifecycle"
 	"vm/internal/commands/ls"
 	"vm/internal/commands/shell"
 )
@@ -29,6 +30,8 @@ func New(deps Dependencies) *cli.Command {
 			info.New(deps.Backends),
 			ls.New(deps.Backends),
 			shell.New(deps.Backends),
+			lifecycle.NewUp(deps.Backends),
+			lifecycle.NewDown(deps.Backends),
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			if cmd.Bool("version") {
