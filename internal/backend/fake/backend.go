@@ -2,6 +2,7 @@ package fake
 
 import (
 	"context"
+	"encoding/json"
 
 	"vm/internal/backend"
 )
@@ -30,6 +31,11 @@ func (b Backend) List(context.Context) ([]backend.Instance, error) {
 func (b Backend) Info(_ context.Context, name string) (backend.InstanceDetails, error) {
 	for _, details := range b.Instances {
 		if details.Name == name {
+			raw, err := json.MarshalIndent(details, "", "  ")
+			if err != nil {
+				return backend.InstanceDetails{}, err
+			}
+			details.RawJSON = append(raw, '\n')
 			return details, nil
 		}
 	}

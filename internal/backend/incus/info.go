@@ -104,6 +104,7 @@ func (Backend) Info(ctx context.Context, name string) (backend.InstanceDetails, 
 	}
 	slices.Sort(details.IPAddresses)
 	details.IPAddresses = slices.Compact(details.IPAddresses)
+	details.RawJSON = out
 	return details, nil
 }
 

@@ -2,6 +2,7 @@ package backend
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"time"
 )
@@ -50,6 +51,8 @@ type InstanceDetails struct {
 	CreatedAt     time.Time
 	IPAddresses   []string
 	Ports         []PortMapping
+	// RawJSON is the original backend response, or a synthetic one in fake mode.
+	RawJSON json.RawMessage `json:"-"`
 }
 
 type DiskCapacity struct {

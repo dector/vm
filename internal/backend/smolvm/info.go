@@ -69,5 +69,6 @@ func (Backend) Info(ctx context.Context, name string) (backend.InstanceDetails, 
 	if machine.OverlayGB > 0 {
 		details.Disks = append(details.Disks, backend.DiskCapacity{Name: "overlay", Bytes: machine.OverlayGB << 30})
 	}
+	details.RawJSON = out
 	return details, nil
 }
