@@ -1,11 +1,9 @@
 package use
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"strings"
 
 	"github.com/urfave/cli/v3"
@@ -60,35 +58,5 @@ func run(ctx context.Context, cmd *cli.Command, backends []backend.VmBackend) er
 		return fmt.Errorf("instance %q must be running to apply an ability", target)
 	}
 
-	for _, recipeName := range selected.RecipeNames {
-		for _, step := range catalog.Recipes[recipeName].Steps {
-			if err := runStep(ctx, instance.Backend, instance.Name, user, step, cmd.Writer, cmd.ErrWriter); err != nil {
-				return fmt.Errorf("recipe %q on %q: %w", recipeName, target, err)
-			}
-		}
-	}
-	return nil
-}
-
-func runStep(ctx context.Context, b backend.VmBackend, name, user string, step ability.Step, stdout, stderr io.Writer) error {
-	switch step.Kind {
-	case ability.StepInstall:
-		root, ok := b.(backend.RootCommandBackend)
-		if !ok {
-			return fmt.Errorf("backend %q does not support installing system packages", b.Name())
-		}
-		return ability.InstallPackages(ctx, root, name, step.Packages, stdout, stderr)
-	case ability.StepCurlBash:
-		runner, ok := b.(backend.ScriptBackend)
-		if !ok {
-			return fmt.Errorf("backend %q does not support running ability scripts", b.Name())
-		}
-		script, err := ability.ResolveScript(ctx, step.Source)
-		if err != nil {
-			return err
-		}
-		return runner.RunScript(ctx, name, user, bytes.NewReader(script), stdout, stderr)
-	default:
-		return fmt.Errorf("unsupported step %q", step.Kind)
-	}
+	return catalog.Apply(ctx, instance.Backend, instance.Name, user, selected, cmd.Writer, cmd.ErrWriter)
 }

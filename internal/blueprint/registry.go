@@ -21,6 +21,13 @@ var defaultsKDL string
 type Blueprint struct {
 	Kind string
 	backend.CreateDefaults
+	Abilities []AbilityDirective
+}
+
+// AbilityDirective enables or disables a catalog ability during creation.
+type AbilityDirective struct {
+	Name    string
+	Enabled bool
 }
 
 type Registry map[string]Blueprint
@@ -105,13 +112,20 @@ func parseBlueprint(node kdly.Node) (string, Blueprint, error) {
 	name := node.Arguments[0].Value
 	bp := Blueprint{Kind: node.Properties[0].Value.Value}
 	for _, child := range node.Children {
-		if child.Name != "image" {
+		switch child.Name {
+		case "image":
+			if bp.Image != "" || len(child.Properties) != 0 || !hasStringArgument(child) {
+				return "", Blueprint{}, fmt.Errorf("blueprint %q: expected at most one image node with a single non-empty string", name)
+			}
+			bp.Image = child.Arguments[0].Value
+		case "use", "unuse":
+			if len(child.Properties) != 0 || !hasStringArgument(child) {
+				return "", Blueprint{}, fmt.Errorf("blueprint %q: %s requires a single non-empty ability name", name, child.Name)
+			}
+			bp.Abilities = append(bp.Abilities, AbilityDirective{Name: child.Arguments[0].Value, Enabled: child.Name == "use"})
+		default:
 			return "", Blueprint{}, fmt.Errorf("blueprint %q: unknown setting %q", name, child.Name)
 		}
-		if bp.Image != "" || len(child.Properties) != 0 || !hasStringArgument(child) {
-			return "", Blueprint{}, fmt.Errorf("blueprint %q: expected at most one image node with a single non-empty string", name)
-		}
-		bp.Image = child.Arguments[0].Value
 	}
 	return name, bp, nil
 }

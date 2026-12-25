@@ -19,7 +19,7 @@ func (b Backend) Create(ctx context.Context, name, image string) error {
 			return err
 		}
 	}
-	cmd := exec.CommandContext(ctx, b.Name(), "machine", "create", "--name="+name, "--image="+image)
+	cmd := exec.CommandContext(ctx, b.Name(), "machine", "create", "--name="+name, "--image="+image, "--net")
 	if err := backend.RunExecCommand(cmd, nil); err != nil {
 		return fmt.Errorf("smolvm machine create %q: %w", name, err)
 	}
