@@ -1,0 +1,9 @@
+v "0.1.0"
+
+blueprint "incus" kind=incus {
+    image "images:fedora/45"
+}
+
+blueprint "smolvm" kind=smolvm {
+    image "registry.fedoraproject.org/fedora-minimal:45"
+}

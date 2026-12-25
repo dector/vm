@@ -6,15 +6,18 @@ import (
 	"os/exec"
 
 	"vm/internal/backend"
+	"vm/internal/blueprint"
 )
 
 var _ backend.CreationBackend = Backend{}
 
-var createDefaults = backend.CreateDefaults{Image: "registry.fedoraproject.org/fedora-minimal:45"}
-
 func (b Backend) Create(ctx context.Context, name, image string) error {
 	if image == "" {
-		image = createDefaults.Image
+		var err error
+		image, err = blueprint.DefaultImage(b.Name())
+		if err != nil {
+			return err
+		}
 	}
 	cmd := exec.CommandContext(ctx, b.Name(), "machine", "create", "--name="+name, "--image="+image)
 	if err := backend.RunExecCommand(cmd, nil); err != nil {
