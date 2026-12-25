@@ -1,0 +1,68 @@
+name: release-latest
+
+on:
+  push:
+    branches:
+      - trunk
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-latest
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Test
+        run: go test ./...
+
+      - name: Build release archives
+        shell: bash
+        run: |
+          SHORT_SHA="${GITHUB_SHA::7}"
+          BUILD_TIME_UTC="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+
+          mkdir -p dist
+          for arch in amd64 arm64; do
+            asset_base="dist/vm-linux-${arch}"
+            GOOS=linux GOARCH="$arch" CGO_ENABLED=0 \
+              go build -trimpath -buildvcs=true \
+                -ldflags "-s -w -X vm/internal/app.buildTime=${BUILD_TIME_UTC}" \
+                -o dist/vm ./cli
+
+            tar --sort=name --mtime='@0' --owner=0 --group=0 --numeric-owner \
+              -C dist -cf - vm | gzip -n > "${asset_base}-${SHORT_SHA}.tar.gz"
+            cp -- "${asset_base}-${SHORT_SHA}.tar.gz" "${asset_base}-latest.tar.gz"
+          done
+
+      - name: Replace latest release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          trunk_sha="$(git ls-remote --exit-code origin refs/heads/trunk | cut -f1)"
+          if [[ "$trunk_sha" != "$GITHUB_SHA" ]]; then
+            echo "Skipping release: trunk has moved to ${trunk_sha}."
+            exit 0
+          fi
+
+          if gh release view latest >/dev/null 2>&1; then
+            gh release delete latest --cleanup-tag --yes
+          fi
+
+          gh release create latest dist/vm-*.tar.gz \
+            --target "$GITHUB_SHA" \
+            --title "latest" \
+            --notes "Automated build from ${GITHUB_SHA}" \
+            --latest
