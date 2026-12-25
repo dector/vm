@@ -18,9 +18,10 @@ const argsUsage = "<name>[@backend] +<ability>"
 
 func New(backends []backend.VmBackend) *cli.Command {
 	return &cli.Command{
-		Name:      "use",
-		Usage:     "Apply an ability to a VM or container",
-		ArgsUsage: argsUsage,
+		Name:        "use",
+		Usage:       "Apply an ability to a VM or container",
+		Description: "Use +ai on a running SmolVM to install pwk and configure pwkd interactively for boot.",
+		ArgsUsage:   argsUsage,
 		Flags: []cli.Flag{
 			&cli.StringFlag{Name: "user", Usage: "Run installer scripts as this guest user (default: same as vm shell); system packages use guest root"},
 			&cli.BoolFlag{Name: "restart", Usage: "Allow stopping and restarting a running VM if an ability needs it"},
@@ -49,7 +50,8 @@ func run(ctx context.Context, cmd *cli.Command, backends []backend.VmBackend) er
 		return err
 	}
 	selected, ok := catalog.Abilities[name]
-	if !ok {
+	// Interactive abilities are only available via vm use, not during creation.
+	if !ok && name != "ai" {
 		return fmt.Errorf("unknown ability %q", name)
 	}
 
@@ -59,6 +61,10 @@ func run(ctx context.Context, cmd *cli.Command, backends []backend.VmBackend) er
 	}
 	if !selected.ShareGPU && instance.State != backend.StateRunning {
 		return fmt.Errorf("instance %q must be running to apply an ability", target)
+	}
+
+	if name == "ai" {
+		return applyAI(ctx, cmd, instance)
 	}
 
 	selection := ability.Selection{Catalog: catalog, Roots: []string{name}, InstallOptional: cmd.Bool("install-optional")}
