@@ -11,6 +11,7 @@ import (
 	"vm/internal/ability"
 	"vm/internal/backend"
 	"vm/internal/info"
+	"vm/internal/progress"
 )
 
 const argsUsage = "<name>[@backend] +<ability>"
@@ -66,7 +67,9 @@ func run(ctx context.Context, cmd *cli.Command, backends []backend.VmBackend) er
 	return selection.Run(ctx, check, func(a ability.Ability) error {
 		if a.ShareGPU {
 			if appliedGPU {
+				done := progress.Slow(ctx, "Checking GPU configuration")
 				details, err := instance.Backend.Info(ctx, instance.Name)
+				done()
 				if err != nil {
 					return err
 				}

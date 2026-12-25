@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"vm/internal/backend"
+	"vm/internal/progress"
 )
 
 // GuestSystem describes a supported distro and its package manager.
@@ -96,6 +97,8 @@ exec cat /usr/lib/os-release`
 // DetectGuestSystem reads os-release in the guest and checks that the
 // expected package manager is available. It does not install anything.
 func DetectGuestSystem(ctx context.Context, b backend.OutputBackend, name string) (GuestSystem, error) {
+	done := progress.Slow(ctx, "Detecting guest system")
+	defer done()
 	out, err := b.CommandOutput(ctx, name, "sh", "-c", readOSRelease)
 	if err != nil {
 		return GuestSystem{}, fmt.Errorf("read guest os-release: %w", err)

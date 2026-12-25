@@ -80,7 +80,7 @@ func (p *abilityPlan) checkBackend(ctx context.Context, b backend.VmBackend) err
 	check := func(selected ability.Ability) error {
 		err := p.selection.Catalog.CheckBackend(b, selected)
 		if err == nil && selected.ShareGPU {
-			if gpuErr := b.(backend.GPUBackend).CheckGPU(ctx); gpuErr != nil {
+			if gpuErr := ability.CheckGPU(ctx, b.(backend.GPUBackend)); gpuErr != nil {
 				err = fmt.Errorf("GPU preflight: %w", gpuErr)
 			}
 		}
@@ -126,12 +126,12 @@ func (p abilityPlan) provision(ctx context.Context, b backend.LifecycleBackend, 
 			// Attempt to restore the requested stopped state even if installation failed or was canceled.
 			stopCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Minute)
 			defer cancel()
-			if stopErr := b.Stop(stopCtx, name); stopErr != nil {
+			if stopErr := backend.Stop(stopCtx, b, name); stopErr != nil {
 				err = errors.Join(err, fmt.Errorf("could not stop VM after provisioning: %w", stopErr))
 			}
 		}()
 	}
-	if err := b.Start(ctx, name); err != nil {
+	if err := backend.Start(ctx, b, name); err != nil {
 		return fmt.Errorf("start VM: %w", err)
 	}
 	if len(p.selection.Roots) == 0 {

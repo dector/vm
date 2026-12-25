@@ -10,6 +10,7 @@ import (
 	"vm/internal/ability"
 	"vm/internal/backend"
 	"vm/internal/info"
+	"vm/internal/progress"
 )
 
 func applyGPU(ctx context.Context, catalog ability.Catalog, selected ability.Ability, instance info.Details, user string, restart bool, stdout, stderr io.Writer) (err error) {
@@ -31,7 +32,7 @@ func applyGPU(ctx context.Context, catalog ability.Catalog, selected ability.Abi
 		if running && !restart {
 			return fmt.Errorf("enabling GPU on running VM %s requires --restart, or stop it first", target)
 		}
-		if err := b.CheckGPU(ctx); err != nil {
+		if err := ability.CheckGPU(ctx, b); err != nil {
 			return fmt.Errorf("GPU preflight: %w", err)
 		}
 	}
@@ -45,7 +46,7 @@ func applyGPU(ctx context.Context, catalog ability.Catalog, selected ability.Abi
 	if running && !configured {
 		// Attempt restoration even if Stop returns an error after taking effect.
 		defer func() { err = errors.Join(err, restorePower(ctx, b, name, true)) }()
-		if err := b.Stop(ctx, name); err != nil {
+		if err := backend.Stop(ctx, b, name); err != nil {
 			return fmt.Errorf("stop VM for GPU setup: %w", err)
 		}
 	}
@@ -60,7 +61,7 @@ func applyGPU(ctx context.Context, catalog ability.Catalog, selected ability.Abi
 			// Only restore stopped state after we attempt to start it ourselves.
 			defer func() { err = errors.Join(err, restorePower(ctx, b, name, false)) }()
 		}
-		if err := b.Start(ctx, name); err != nil {
+		if err := backend.Start(ctx, b, name); err != nil {
 			return fmt.Errorf("start VM for GPU setup: %w", err)
 		}
 		if err := ability.WaitForGuest(ctx, b, name); err != nil {
@@ -78,7 +79,7 @@ func applyOnStoppedVM(ctx context.Context, instance info.Details, apply func() e
 		return fmt.Errorf("instance %q must be running to apply an ability", instance.Name)
 	}
 	defer func() { err = errors.Join(err, restorePower(ctx, b, instance.Name, false)) }()
-	if err := b.Start(ctx, instance.Name); err != nil {
+	if err := backend.Start(ctx, b, instance.Name); err != nil {
 		return fmt.Errorf("start VM for guest ability: %w", err)
 	}
 	if err := ability.WaitForGuest(ctx, b, instance.Name); err != nil {
@@ -90,17 +91,19 @@ func applyOnStoppedVM(ctx context.Context, instance info.Details, apply func() e
 func restorePower(ctx context.Context, b backend.LifecycleBackend, name string, running bool) error {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Minute)
 	defer cancel()
+	done := progress.Slow(ctx, "Checking power state of "+name)
 	instance, err := b.Info(ctx, name)
+	done()
 	if err != nil {
 		return fmt.Errorf("check VM power state after GPU setup: %w", err)
 	}
 	switch {
 	case running && isStopped(instance.State):
-		if err := b.Start(ctx, name); err != nil {
+		if err := backend.Start(ctx, b, name); err != nil {
 			return fmt.Errorf("restore running VM: %w", err)
 		}
 	case !running && instance.State == backend.StateRunning:
-		if err := b.Stop(ctx, name); err != nil {
+		if err := backend.Stop(ctx, b, name); err != nil {
 			return fmt.Errorf("restore stopped VM: %w", err)
 		}
 	case !isStopped(instance.State) && instance.State != backend.StateRunning:

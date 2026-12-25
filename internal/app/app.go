@@ -15,6 +15,7 @@ import (
 	"vm/internal/commands/mount"
 	"vm/internal/commands/shell"
 	"vm/internal/commands/use"
+	"vm/internal/progress"
 )
 
 type Dependencies struct {
@@ -25,7 +26,11 @@ func New(deps Dependencies) *cli.Command {
 	return &cli.Command{
 		Name: "vm",
 		Flags: []cli.Flag{
+			&cli.BoolFlag{Name: "verbose", Usage: "Stream native backend changes to stderr"},
 			&cli.BoolFlag{Name: "version", Usage: "Print the version"},
+		},
+		Before: func(ctx context.Context, cmd *cli.Command) (context.Context, error) {
+			return progress.WithReporter(ctx, cmd.ErrWriter, cmd.Bool("verbose")), nil
 		},
 		Commands: []*cli.Command{
 			{Name: "version", Usage: "Print the version", Action: printVersion},

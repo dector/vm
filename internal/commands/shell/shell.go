@@ -9,6 +9,7 @@ import (
 
 	"vm/internal/backend"
 	"vm/internal/info"
+	"vm/internal/progress"
 )
 
 func New(backends []backend.VmBackend) *cli.Command {
@@ -43,7 +44,9 @@ func run(ctx context.Context, cmd *cli.Command, backends []backend.VmBackend) er
 	// Probe each shell directly so even a guest without sh can use bash.
 	var failures []error
 	for _, shell := range []string{"bash", "sh"} {
+		done := progress.Slow(ctx, "Connecting to "+target)
 		err := b.Exec(ctx, instance.Name, nil, shell, "-c", ":")
+		done()
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}

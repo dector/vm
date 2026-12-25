@@ -11,6 +11,7 @@ import (
 
 	"vm/internal/backend"
 	"vm/internal/blueprint"
+	"vm/internal/progress"
 )
 
 const argsUsage = "<name> (--on <backend> | --from <path-or-url> [--name <blueprint>]) [--image <image>] [--use <ability>] [--unuse <ability>] [--install-optional] [--up]"
@@ -77,10 +78,12 @@ func run(ctx context.Context, cmd *cli.Command, backends []backend.VmBackend) er
 			}
 		}
 
-		if err := creator.Create(ctx, name, bp.Image); err != nil {
+		target := name + "@" + on
+		if err := progress.Run(ctx, "Creating "+target, func() error {
+			return creator.Create(ctx, name, bp.Image)
+		}); err != nil {
 			return err
 		}
-		target := name + "@" + on
 		if starter != nil {
 			if err := plan.provision(ctx, starter, name, keepRunning, cmd.Writer, cmd.ErrWriter); err != nil {
 				return fmt.Errorf("created %s but setup did not complete: %w", target, err)
@@ -128,7 +131,9 @@ func resolve(ctx context.Context, cmd *cli.Command) (blueprint.Blueprint, error)
 	if nameSet && strings.TrimSpace(selection) == "" {
 		return blueprint.Blueprint{}, errors.New("--name requires a non-empty blueprint name")
 	}
-	registry, err := blueprint.Load(ctx, source)
+	registry, err := progress.Value(ctx, "Loading blueprint registry", func() (blueprint.Registry, error) {
+		return blueprint.Load(ctx, source)
+	})
 	if err != nil {
 		return blueprint.Blueprint{}, err
 	}

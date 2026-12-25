@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"vm/internal/backend"
+	"vm/internal/progress"
 )
 
 // InstallPackages installs missing logical packages and exposes their expected commands as root inside the guest.
@@ -56,7 +57,9 @@ func installPackages(ctx context.Context, b backend.RootCommandBackend, name str
 		return fmt.Errorf("unsupported package manager %q", system.PackageManager)
 	}
 
-	out, err := b.CommandOutput(ctx, name, query...)
+	out, err := progress.Value(ctx, "Checking installed packages", func() ([]byte, error) {
+		return b.CommandOutput(ctx, name, query...)
+	})
 	if err != nil {
 		return fmt.Errorf("query installed packages with %s: %w", query[0], err)
 	}
@@ -74,10 +77,12 @@ func installPackages(ctx context.Context, b backend.RootCommandBackend, name str
 	}
 
 	if system.PackageManager == "apt-get" {
+		progress.Note(ctx, "Refreshing package lists")
 		if err := b.RunRootCommand(ctx, name, stdout, stderr, "apt-get", "update"); err != nil {
 			return fmt.Errorf("refresh apt package lists: %w", err)
 		}
 	}
+	progress.Note(ctx, "Installing "+strings.Join(missing, ", "))
 	if err := b.RunRootCommand(ctx, name, stdout, stderr, append(install, missing...)...); err != nil {
 		return fmt.Errorf("install packages with %s: %w", system.PackageManager, err)
 	}

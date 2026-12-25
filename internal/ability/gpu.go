@@ -7,10 +7,19 @@ import (
 	"strings"
 
 	"vm/internal/backend"
+	"vm/internal/progress"
 )
+
+func CheckGPU(ctx context.Context, b backend.GPUBackend) error {
+	return progress.Run(ctx, "Checking GPU support", func() error { return b.CheckGPU(ctx) })
+}
 
 // ConfigureGPU applies shared GPU settings before boot and confirms they persisted.
 func ConfigureGPU(ctx context.Context, b backend.GPUBackend, name string) error {
+	return progress.Run(ctx, "Configuring shared GPU", func() error { return configureGPU(ctx, b, name) })
+}
+
+func configureGPU(ctx context.Context, b backend.GPUBackend, name string) error {
 	before, err := b.Info(ctx, name)
 	if err != nil {
 		return fmt.Errorf("inspect GPU configuration: %w", err)
@@ -57,13 +66,19 @@ func provisionGPU(ctx context.Context, b backend.GPUBackend, name string, stdout
 	if err := installPackages(ctx, b, name, system, packages, stdout, stderr); err != nil {
 		return fmt.Errorf("install guest Vulkan packages: %w", err)
 	}
-	out, err := b.CommandOutput(ctx, name, "vulkaninfo", "--summary")
+	device, err := progress.Value(ctx, "Verifying GPU acceleration", func() (string, error) {
+		out, err := b.CommandOutput(ctx, name, "vulkaninfo", "--summary")
+		if err != nil {
+			return "", fmt.Errorf("run vulkaninfo: %w; %s", err, hint)
+		}
+		device := acceleratedDevice(string(out), virtio)
+		if device == "" {
+			return "", fmt.Errorf("no accelerated Vulkan device detected (software rendering does not count); %s", hint)
+		}
+		return device, nil
+	})
 	if err != nil {
-		return fmt.Errorf("run vulkaninfo: %w; %s", err, hint)
-	}
-	device := acceleratedDevice(string(out), virtio)
-	if device == "" {
-		return fmt.Errorf("no accelerated Vulkan device detected (software rendering does not count); %s", hint)
+		return err
 	}
 	_, err = fmt.Fprintln(stdout, "GPU verified: "+device)
 	return err

@@ -11,14 +11,14 @@ import (
 )
 
 func NewUp(backends []backend.VmBackend) *cli.Command {
-	return newCommand(backends, "up", "Start an existing VM or container", backend.LifecycleBackend.Start)
+	return newCommand(backends, "up", "Start an existing VM or container", backend.Start)
 }
 
 func NewDown(backends []backend.VmBackend) *cli.Command {
-	return newCommand(backends, "down", "Stop a VM or container", backend.LifecycleBackend.Stop)
+	return newCommand(backends, "down", "Stop a VM or container", backend.Stop)
 }
 
-func newCommand(backends []backend.VmBackend, name, usage string, change func(backend.LifecycleBackend, context.Context, string) error) *cli.Command {
+func newCommand(backends []backend.VmBackend, name, usage string, change func(context.Context, backend.LifecycleBackend, string) error) *cli.Command {
 	const argsUsage = "<name>[@backend]"
 	return &cli.Command{
 		Name:      name,
@@ -36,7 +36,7 @@ func newCommand(backends []backend.VmBackend, name, usage string, change func(ba
 			if !ok {
 				return fmt.Errorf("backend %q does not support vm %s", instance.Backend.Name(), name)
 			}
-			return change(b, ctx, instance.Name)
+			return change(ctx, b, instance.Name)
 		},
 	}
 }

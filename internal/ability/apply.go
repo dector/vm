@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"vm/internal/backend"
+	"vm/internal/progress"
 )
 
 // CheckBackend checks that the backend can run every step before provisioning.
@@ -38,6 +39,7 @@ func (c Catalog) CheckBackend(b backend.VmBackend, selected Ability) error {
 
 // Apply runs the guest part of an ability on a running instance.
 func (c Catalog) Apply(ctx context.Context, b backend.VmBackend, name, user string, selected Ability, stdout, stderr io.Writer) error {
+	progress.Note(ctx, "Applying +"+selected.Name)
 	if selected.ShareGPU {
 		gpu, ok := b.(backend.GPUBackend)
 		if !ok {
@@ -59,6 +61,12 @@ func (c Catalog) Apply(ctx context.Context, b backend.VmBackend, name, user stri
 
 // WaitForGuest waits for command execution to be ready after boot.
 func WaitForGuest(ctx context.Context, b backend.OutputBackend, name string) error {
+	return progress.Run(ctx, "Waiting for guest to become ready", func() error {
+		return waitForGuest(ctx, b, name)
+	})
+}
+
+func waitForGuest(ctx context.Context, b backend.OutputBackend, name string) error {
 	ctx, cancel := context.WithTimeout(ctx, time.Minute)
 	defer cancel()
 	ticker := time.NewTicker(time.Second)
@@ -90,12 +98,16 @@ func runStep(ctx context.Context, b backend.VmBackend, name, user string, step S
 			return fmt.Errorf("backend %q does not support running ability scripts", b.Name())
 		}
 		if step.Kind == StepOirInstall {
+			progress.Note(ctx, "Installing "+step.OirTool+" with Oir")
 			return runner.RunScript(ctx, name, user, strings.NewReader(oirInstallScript(step.OirTool)), stdout, stderr)
 		}
-		script, err := ResolveScript(ctx, step.Source)
+		script, err := progress.Value(ctx, "Downloading installer", func() ([]byte, error) {
+			return ResolveScript(ctx, step.Source)
+		})
 		if err != nil {
 			return err
 		}
+		progress.Note(ctx, "Running installer")
 		return runner.RunScript(ctx, name, user, bytes.NewReader(script), stdout, stderr)
 	default:
 		return fmt.Errorf("unsupported step %q", step.Kind)

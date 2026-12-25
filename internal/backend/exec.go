@@ -7,6 +7,8 @@ import (
 	"io"
 	"os/exec"
 	"strings"
+
+	"vm/internal/progress"
 )
 
 // ExecBackend runs commands inside a running instance. A non-nil terminal
@@ -39,6 +41,15 @@ type Terminal struct {
 	Stdin  io.Reader
 	Stdout io.Writer
 	Stderr io.Writer
+}
+
+// RunMutationCommand streams native diagnostics only when explicitly requested.
+func RunMutationCommand(ctx context.Context, cmd *exec.Cmd) error {
+	if out := progress.NativeOutput(ctx); out != nil {
+		cmd.Stdout, cmd.Stderr = out, out
+		return cmd.Run()
+	}
+	return RunExecCommand(cmd, nil)
 }
 
 func RunExecCommand(cmd *exec.Cmd, terminal *Terminal) error {

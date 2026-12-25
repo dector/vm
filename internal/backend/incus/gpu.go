@@ -60,5 +60,5 @@ func (b Backend) EnableGPU(ctx context.Context, name string) error {
 		return fmt.Errorf("Incus device %q is already in use", device)
 	}
 	cmd := exec.CommandContext(ctx, b.Name(), "config", "device", "add", "--", name, device, "gpu", "gputype=native-context")
-	return backend.RunExecCommand(cmd, nil)
+	return backend.RunMutationCommand(ctx, cmd)
 }

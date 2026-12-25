@@ -49,5 +49,5 @@ func (b Backend) CheckGPU(ctx context.Context) error {
 }
 
 func (b Backend) EnableGPU(ctx context.Context, name string) error {
-	return backend.RunExecCommand(exec.CommandContext(ctx, b.Name(), "machine", "update", "--name="+name, "--gpu"), nil)
+	return backend.RunMutationCommand(ctx, exec.CommandContext(ctx, b.Name(), "machine", "update", "--name="+name, "--gpu"))
 }

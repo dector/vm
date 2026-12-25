@@ -15,6 +15,7 @@ import (
 	"github.com/urfave/cli/v3"
 
 	"vm/internal/backend"
+	"vm/internal/progress"
 )
 
 type entry struct {
@@ -40,7 +41,9 @@ func list(ctx context.Context, w io.Writer, backends []backend.VmBackend) error 
 			continue
 		}
 		name := b.Name()
+		done := progress.Slow(ctx, "Querying "+name)
 		instances, err := b.List(ctx)
+		done()
 		if err != nil {
 			errs = append(errs, fmt.Errorf("%s: %w", name, err))
 			continue

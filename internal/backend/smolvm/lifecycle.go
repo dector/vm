@@ -28,7 +28,7 @@ func (b Backend) changeState(ctx context.Context, name, action string, desired b
 	}
 
 	cmd := exec.CommandContext(ctx, b.Name(), "machine", action, "--name="+instance.Name)
-	if err := backend.RunExecCommand(cmd, nil); err != nil {
+	if err := backend.RunMutationCommand(ctx, cmd); err != nil {
 		return fmt.Errorf("smolvm machine %s %q: %w", action, instance.Name, err)
 	}
 	return nil

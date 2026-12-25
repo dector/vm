@@ -20,7 +20,7 @@ func (b Backend) Create(ctx context.Context, name, image string) error {
 		}
 	}
 	cmd := exec.CommandContext(ctx, b.Name(), "init", "--vm", "--", image, name)
-	if err := backend.RunExecCommand(cmd, nil); err != nil {
+	if err := backend.RunMutationCommand(ctx, cmd); err != nil {
 		return fmt.Errorf("incus init %q: %w", name, err)
 	}
 	return nil

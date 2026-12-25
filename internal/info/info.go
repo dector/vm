@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"vm/internal/backend"
+	"vm/internal/progress"
 )
 
 // Details describes a machine and the backend that provides it.
@@ -38,7 +39,9 @@ func Lookup(ctx context.Context, backends []backend.VmBackend, target string) (D
 			}
 			continue
 		}
+		done := progress.Slow(ctx, "Looking up "+name+" on "+backendName)
 		details, err := b.Info(ctx, name)
+		done()
 		if errors.Is(err, backend.ErrInstanceNotFound) {
 			continue
 		}

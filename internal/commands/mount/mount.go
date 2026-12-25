@@ -12,6 +12,7 @@ import (
 
 	"vm/internal/backend"
 	"vm/internal/info"
+	"vm/internal/progress"
 )
 
 const argsUsage = "<name>[@backend] <host-dir>:<vm-dir>"
@@ -50,11 +51,15 @@ func run(ctx context.Context, cmd *cli.Command, backends []backend.VmBackend) er
 		return fmt.Errorf("VM %q must be running to mount a directory; start it with `vm up %q`", target, target)
 	}
 
+	done := progress.Slow(ctx, "Checking host directory")
 	hostDir, err = resolveHostDir(hostDir)
+	done()
 	if err != nil {
 		return err
 	}
-	if err := b.Mount(ctx, instance.Name, hostDir, guestDir); err != nil {
+	if err := progress.Run(ctx, "Mounting directory in "+target, func() error {
+		return b.Mount(ctx, instance.Name, hostDir, guestDir)
+	}); err != nil {
 		return fmt.Errorf("mount directory in %q: %w", target, err)
 	}
 	_, err = fmt.Fprintf(cmd.Writer, "Mounted %s at %s in %s\n", hostDir, guestDir, target)
