@@ -11,6 +11,14 @@ ability seed {
     use recipe="install-oir"
 }
 
+recipe "install-dev-core-packages" {
+    install pkg="git-lfs ripgrep fd-find"
+}
+
+ability "dev/core" {
+    use recipe="install-dev-core-packages"
+}
+
 ability gpu {
     share-gpu
 }

@@ -10,14 +10,29 @@ import (
 	"vm/internal/backend"
 )
 
-// InstallPackages installs missing logical packages as root inside the guest.
+// InstallPackages installs missing logical packages and exposes their expected commands as root inside the guest.
 // Distro detection and installed-package queries do not require Bash.
 func InstallPackages(ctx context.Context, b backend.RootCommandBackend, name string, packages []string, stdout, stderr io.Writer) error {
 	system, err := DetectGuestSystem(ctx, b, name)
 	if err != nil {
 		return err
 	}
-	return installPackages(ctx, b, name, system, packages, stdout, stderr)
+	if err := installPackages(ctx, b, name, system, packages, stdout, stderr); err != nil {
+		return err
+	}
+
+	// Debian ships fd as fdfind. Expose fd even if the package was already installed.
+	if system.ID == "debian" && slices.Contains(packages, "fd-find") {
+		const exposeFD = `command -v fd >/dev/null 2>&1 || {
+    test -x /usr/bin/fdfind &&
+    mkdir -p /usr/local/bin &&
+    ln -sT /usr/bin/fdfind /usr/local/bin/fd
+}`
+		if err := b.RunRootCommand(ctx, name, stdout, stderr, "sh", "-c", exposeFD); err != nil {
+			return fmt.Errorf("expose fdfind as fd: %w", err)
+		}
+	}
+	return nil
 }
 
 func installPackages(ctx context.Context, b backend.RootCommandBackend, name string, system GuestSystem, packages []string, stdout, stderr io.Writer) error {
