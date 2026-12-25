@@ -7,6 +7,7 @@ import (
 	"github.com/urfave/cli/v3"
 
 	"vm/internal/backend"
+	"vm/internal/commands/create"
 	"vm/internal/commands/doctor"
 	"vm/internal/commands/info"
 	"vm/internal/commands/lifecycle"
@@ -31,6 +32,7 @@ func New(deps Dependencies) *cli.Command {
 			info.New(deps.Backends),
 			ls.New(deps.Backends),
 			shell.New(deps.Backends),
+			create.New(deps.Backends),
 			lifecycle.NewUp(deps.Backends),
 			lifecycle.NewDown(deps.Backends),
 			use.New(deps.Backends),
