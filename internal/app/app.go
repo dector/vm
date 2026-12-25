@@ -12,6 +12,7 @@ import (
 	"vm/internal/commands/info"
 	"vm/internal/commands/lifecycle"
 	"vm/internal/commands/ls"
+	"vm/internal/commands/mount"
 	"vm/internal/commands/shell"
 	"vm/internal/commands/use"
 )
@@ -31,6 +32,7 @@ func New(deps Dependencies) *cli.Command {
 			doctor.New(deps.Backends),
 			info.New(deps.Backends),
 			ls.New(deps.Backends),
+			mount.New(deps.Backends),
 			shell.New(deps.Backends),
 			create.New(deps.Backends),
 			lifecycle.NewUp(deps.Backends),
