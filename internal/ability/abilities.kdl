@@ -1,5 +1,5 @@
 recipe "install-seed-packages" {
-    install pkg="bash curl tar gzip ca-certificates git vim"
+    install pkg="bash curl tar gzip ca-certificates git vim rsync unzip"
 }
 
 recipe "install-oir" {
