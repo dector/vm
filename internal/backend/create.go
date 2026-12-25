@@ -10,8 +10,13 @@ type CreateDefaults struct {
 	DiskGiB   *uint64 // Writable root disk (overlay on SmolVM).
 }
 
-// CreationBackend creates a stopped VM, using its default image if image is empty.
+type CreateOptions struct {
+	Image  string // Empty uses the backend default.
+	NoBoot bool   // Preserve the SmolVM image's startup command and user.
+}
+
+// CreationBackend creates a stopped VM.
 type CreationBackend interface {
 	VmBackend
-	Create(ctx context.Context, name, image string) error
+	Create(ctx context.Context, name string, opts CreateOptions) error
 }

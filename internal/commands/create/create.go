@@ -14,7 +14,7 @@ import (
 	"vm/internal/progress"
 )
 
-const argsUsage = "<name> (--on <backend> | --from <path-or-url> [--name <blueprint>]) [--image <image>] [--use <ability>] [--unuse <ability>] [--install-optional] [--up]"
+const argsUsage = "<name> (--on <backend> | --from <path-or-url> [--name <blueprint>]) [--image <image>] [--use <ability>] [--unuse <ability>] [--install-optional] [--no-boot] [--up]"
 
 func New(backends []backend.VmBackend) *cli.Command {
 	return &cli.Command{
@@ -30,6 +30,7 @@ func New(backends []backend.VmBackend) *cli.Command {
 			&cli.StringSliceFlag{Name: "use", Usage: "Enable an ability (repeatable)"},
 			&cli.StringSliceFlag{Name: "unuse", Usage: "Skip an ability, including the default seed (repeatable)"},
 			&cli.BoolFlag{Name: "install-optional", Usage: "Install optional ability dependencies"},
+			&cli.BoolFlag{Name: "no-boot", Usage: "SmolVM: keep the image command and user instead of running /etc/vm/boot.d hooks as root"},
 			&cli.BoolFlag{Name: "up", Usage: "Leave the VM running after creation and provisioning"},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error { return run(ctx, cmd, backends) },
@@ -51,6 +52,10 @@ func run(ctx context.Context, cmd *cli.Command, backends []backend.VmBackend) er
 	}
 
 	on := bp.Kind
+	opts := backend.CreateOptions{Image: bp.Image, NoBoot: cmd.Bool("no-boot")}
+	if opts.NoBoot && on != "smolvm" {
+		return errors.New("--no-boot is only supported on smolvm")
+	}
 	for _, b := range backends {
 		if b.Name() != on {
 			continue
@@ -80,7 +85,7 @@ func run(ctx context.Context, cmd *cli.Command, backends []backend.VmBackend) er
 
 		target := name + "@" + on
 		if err := progress.Run(ctx, "Creating "+target, func() error {
-			return creator.Create(ctx, name, bp.Image)
+			return creator.Create(ctx, name, opts)
 		}); err != nil {
 			return err
 		}

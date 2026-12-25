@@ -11,7 +11,8 @@ import (
 
 var _ backend.CreationBackend = Backend{}
 
-func (b Backend) Create(ctx context.Context, name, image string) error {
+func (b Backend) Create(ctx context.Context, name string, opts backend.CreateOptions) error {
+	image := opts.Image
 	if image == "" {
 		var err error
 		image, err = blueprint.DefaultImage(b.Name())
