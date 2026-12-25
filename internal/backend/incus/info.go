@@ -87,6 +87,16 @@ func (Backend) Info(ctx context.Context, name string) (backend.InstanceDetails, 
 	} else {
 		details.MemoryBytes = parseByteSize(memory)
 	}
+	if kind == backend.KindVM {
+		enabled := false
+		for _, device := range machine.ExpandedDevices {
+			if device["type"] == "gpu" && device["gputype"] == "native-context" {
+				enabled = true
+				break
+			}
+		}
+		details.GPUEnabled = &enabled
+	}
 	for _, device := range machine.ExpandedDevices {
 		if device["type"] == "disk" && device["path"] == "/" {
 			if size := parseByteSize(device["size"]); size > 0 {

@@ -17,6 +17,10 @@ func InstallPackages(ctx context.Context, b backend.RootCommandBackend, name str
 	if err != nil {
 		return err
 	}
+	return installPackages(ctx, b, name, system, packages, stdout, stderr)
+}
+
+func installPackages(ctx context.Context, b backend.RootCommandBackend, name string, system GuestSystem, packages []string, stdout, stderr io.Writer) error {
 	mapped, err := system.MapPackages(packages)
 	if err != nil {
 		return err

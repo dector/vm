@@ -64,7 +64,7 @@ func run(ctx context.Context, cmd *cli.Command, backends []backend.VmBackend) er
 		if err != nil {
 			return err
 		}
-		if err := plan.checkBackend(b); err != nil {
+		if err := plan.checkBackend(ctx, b); err != nil {
 			return err
 		}
 		keepRunning := cmd.Bool("up")
@@ -81,13 +81,8 @@ func run(ctx context.Context, cmd *cli.Command, backends []backend.VmBackend) er
 		}
 		target := name + "@" + on
 		if starter != nil {
-			if err := starter.Start(ctx, name); err != nil {
-				return fmt.Errorf("created %s but could not start it: %w", target, err)
-			}
-			if len(plan.selected) != 0 {
-				if err := plan.provision(ctx, starter, name, keepRunning, cmd.Writer, cmd.ErrWriter); err != nil {
-					return fmt.Errorf("created %s but provisioning did not complete: %w", target, err)
-				}
+			if err := plan.provision(ctx, starter, name, keepRunning, cmd.Writer, cmd.ErrWriter); err != nil {
+				return fmt.Errorf("created %s but setup did not complete: %w", target, err)
 			}
 			if keepRunning {
 				_, err := fmt.Fprintf(cmd.Writer, "Created and started %s\n", target)

@@ -23,6 +23,7 @@ type State string
 
 const (
 	StateUnknown  State = ""
+	StateCreated  State = "created"
 	StateRunning  State = "running"
 	StateStopped  State = "stopped"
 	StateStarting State = "starting"
@@ -51,6 +52,8 @@ type InstanceDetails struct {
 	CreatedAt     time.Time
 	IPAddresses   []string
 	Ports         []PortMapping
+	// GPUEnabled reports shared GPU configuration, not acceleration in the guest.
+	GPUEnabled *bool `json:"-"`
 	// RawJSON is the original backend response, or a synthetic one in fake mode.
 	RawJSON json.RawMessage `json:"-"`
 }

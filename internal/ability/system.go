@@ -37,6 +37,8 @@ var supportedSystems = map[string]struct {
 			"ca-certificates": {Install: "ca-certificates"},
 			"git":             {Install: "git"},
 			"vim":             {Install: "vim"},
+			"vulkan-tools":    {Install: "vulkan-tools"},
+			"vulkan-virtio":   {Install: "mesa-vulkan-virtio"},
 		},
 	},
 	"debian": {
@@ -49,6 +51,9 @@ var supportedSystems = map[string]struct {
 			"ca-certificates": {Install: "ca-certificates"},
 			"git":             {Install: "git"},
 			"vim":             {Install: "vim"},
+			"vulkan-tools":    {Install: "vulkan-tools"},
+			"vulkan-virtio":   {Install: "mesa-vulkan-drivers"},
+			"vulkan-native":   {Install: "mesa-vulkan-drivers"},
 		},
 	},
 	"fedora": {
@@ -61,6 +66,9 @@ var supportedSystems = map[string]struct {
 			"ca-certificates": {Install: "ca-certificates"},
 			"git":             {Install: "git"},
 			"vim":             {Install: "vim-enhanced"},
+			"vulkan-tools":    {Install: "vulkan-tools"},
+			"vulkan-virtio":   {Install: "mesa-vulkan-drivers"},
+			"vulkan-native":   {Install: "mesa-vulkan-drivers"},
 		},
 	},
 }

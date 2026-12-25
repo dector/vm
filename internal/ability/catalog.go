@@ -24,6 +24,7 @@ type Recipe struct {
 type Ability struct {
 	Name        string
 	RecipeNames []string
+	ShareGPU    bool
 }
 
 type StepKind string
@@ -123,6 +124,13 @@ func parseRecipe(name string, nodes []kdly.Node) (Recipe, error) {
 func parseAbility(name string, nodes []kdly.Node) (Ability, error) {
 	ability := Ability{Name: name}
 	for _, node := range nodes {
+		if node.Name == "share-gpu" {
+			if ability.ShareGPU || len(node.Arguments) != 0 || len(node.Properties) != 0 || len(node.Children) != 0 {
+				return Ability{}, fmt.Errorf("ability %q: share-gpu can appear once and takes no arguments, properties or children", name)
+			}
+			ability.ShareGPU = true
+			continue
+		}
 		if node.Name != "use" {
 			return Ability{}, fmt.Errorf("ability %q: unknown node %q", name, node.Name)
 		}

@@ -3,14 +3,21 @@ package ability
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
+	"time"
 
 	"vm/internal/backend"
 )
 
 // CheckBackend checks that the backend can run every step before provisioning.
 func (c Catalog) CheckBackend(b backend.VmBackend, selected Ability) error {
+	if selected.ShareGPU {
+		if _, ok := b.(backend.GPUBackend); !ok {
+			return fmt.Errorf("backend %q does not support shared GPU acceleration", b.Name())
+		}
+	}
 	for _, recipeName := range selected.RecipeNames {
 		for _, step := range c.Recipes[recipeName].Steps {
 			switch step.Kind {
@@ -28,8 +35,17 @@ func (c Catalog) CheckBackend(b backend.VmBackend, selected Ability) error {
 	return nil
 }
 
-// Apply runs an ability's recipes in order on a running guest.
+// Apply runs the guest part of an ability on a running instance.
 func (c Catalog) Apply(ctx context.Context, b backend.VmBackend, name, user string, selected Ability, stdout, stderr io.Writer) error {
+	if selected.ShareGPU {
+		gpu, ok := b.(backend.GPUBackend)
+		if !ok {
+			return fmt.Errorf("backend %q does not support shared GPU acceleration", b.Name())
+		}
+		if err := provisionGPU(ctx, gpu, name, stdout, stderr); err != nil {
+			return err
+		}
+	}
 	for _, recipeName := range selected.RecipeNames {
 		for _, step := range c.Recipes[recipeName].Steps {
 			if err := runStep(ctx, b, name, user, step, stdout, stderr); err != nil {
@@ -38,6 +54,25 @@ func (c Catalog) Apply(ctx context.Context, b backend.VmBackend, name, user stri
 		}
 	}
 	return nil
+}
+
+// WaitForGuest waits for command execution to be ready after boot.
+func WaitForGuest(ctx context.Context, b backend.OutputBackend, name string) error {
+	ctx, cancel := context.WithTimeout(ctx, time.Minute)
+	defer cancel()
+	ticker := time.NewTicker(time.Second)
+	defer ticker.Stop()
+	for {
+		_, err := b.CommandOutput(ctx, name, "sh", "-c", ":")
+		if err == nil {
+			return nil
+		}
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("guest did not become ready: %w", errors.Join(ctx.Err(), err))
+		case <-ticker.C:
+		}
+	}
 }
 
 func runStep(ctx context.Context, b backend.VmBackend, name, user string, step Step, stdout, stderr io.Writer) error {

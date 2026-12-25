@@ -10,3 +10,7 @@ ability seed {
     use recipe="install-seed-packages"
     use recipe="install-oir"
 }
+
+ability gpu {
+    share-gpu
+}

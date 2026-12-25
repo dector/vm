@@ -45,6 +45,7 @@ func (Backend) Info(ctx context.Context, name string) (backend.InstanceDetails, 
 		Image     string                `json:"image"`
 		CreatedAt int64                 `json:"created_at"`
 		Ports     []backend.PortMapping `json:"port_mappings"`
+		GPU       *bool                 `json:"gpu"`
 	}
 	if err := json.Unmarshal(out, &machine); err != nil {
 		return backend.InstanceDetails{}, fmt.Errorf("decode machine status: %w", err)
@@ -57,7 +58,7 @@ func (Backend) Info(ctx context.Context, name string) (backend.InstanceDetails, 
 			Name: machine.Name, Kind: backend.KindVM, State: backend.State(strings.ToLower(machine.State)),
 		},
 		CPUCount: machine.CPUs, MemoryBytes: machine.MemoryMiB << 20,
-		Image: machine.Image, Ports: machine.Ports,
+		Image: machine.Image, Ports: machine.Ports, GPUEnabled: machine.GPU,
 	}
 	if machine.CreatedAt > 0 {
 		details.CreatedAt = time.Unix(machine.CreatedAt, 0)

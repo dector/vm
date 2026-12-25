@@ -67,16 +67,35 @@ func selectAbilities(bp blueprint.Blueprint, enable, disable []string) (abilityP
 	return plan, nil
 }
 
-func (p abilityPlan) checkBackend(b backend.VmBackend) error {
+func (p abilityPlan) sharesGPU() bool {
+	return slices.ContainsFunc(p.selected, func(a ability.Ability) bool { return a.ShareGPU })
+}
+
+func (p abilityPlan) checkBackend(ctx context.Context, b backend.VmBackend) error {
 	for _, selected := range p.selected {
 		if err := p.catalog.CheckBackend(b, selected); err != nil {
 			return fmt.Errorf("ability %q: %w", selected.Name, err)
+		}
+	}
+	if p.sharesGPU() {
+		if err := b.(backend.GPUBackend).CheckGPU(ctx); err != nil {
+			return fmt.Errorf("GPU preflight: %w", err)
 		}
 	}
 	return nil
 }
 
 func (p abilityPlan) provision(ctx context.Context, b backend.LifecycleBackend, name string, keepRunning bool, stdout, stderr io.Writer) (err error) {
+	if p.sharesGPU() {
+		if err := ability.ConfigureGPU(ctx, b.(backend.GPUBackend), name); err != nil {
+			return err
+		}
+		defer func() {
+			if err != nil {
+				err = fmt.Errorf("GPU is configured but setup did not finish: %w", err)
+			}
+		}()
+	}
 	if !keepRunning {
 		defer func() {
 			// Attempt to restore the requested stopped state even if installation failed or was canceled.
@@ -87,9 +106,14 @@ func (p abilityPlan) provision(ctx context.Context, b backend.LifecycleBackend, 
 			}
 		}()
 	}
-	// The VM can be running before its guest command service is ready.
+	if err := b.Start(ctx, name); err != nil {
+		return fmt.Errorf("start VM: %w", err)
+	}
+	if len(p.selected) == 0 {
+		return nil
+	}
 	if guest, ok := b.(backend.OutputBackend); ok {
-		if err := waitForGuest(ctx, guest, name); err != nil {
+		if err := ability.WaitForGuest(ctx, guest, name); err != nil {
 			return err
 		}
 	}
@@ -99,22 +123,4 @@ func (p abilityPlan) provision(ctx context.Context, b backend.LifecycleBackend, 
 		}
 	}
 	return nil
-}
-
-func waitForGuest(ctx context.Context, b backend.OutputBackend, name string) error {
-	ctx, cancel := context.WithTimeout(ctx, time.Minute)
-	defer cancel()
-	ticker := time.NewTicker(time.Second)
-	defer ticker.Stop()
-	for {
-		_, err := b.CommandOutput(ctx, name, "sh", "-c", ":")
-		if err == nil {
-			return nil
-		}
-		select {
-		case <-ctx.Done():
-			return fmt.Errorf("guest did not become ready: %w", errors.Join(ctx.Err(), err))
-		case <-ticker.C:
-		}
-	}
 }
