@@ -22,3 +22,12 @@ ability "dev/core" {
 ability gpu {
     share-gpu
 }
+
+recipe "install-godot" {
+    oir-install "godot"
+}
+
+ability godot {
+    depends on="gpu" as="recommend"
+    use recipe="install-godot"
+}

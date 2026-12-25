@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strings"
 	"time"
 
 	"vm/internal/backend"
@@ -25,7 +26,7 @@ func (c Catalog) CheckBackend(b backend.VmBackend, selected Ability) error {
 				if _, ok := b.(backend.RootCommandBackend); !ok {
 					return fmt.Errorf("backend %q does not support installing system packages", b.Name())
 				}
-			case StepCurlBash:
+			case StepCurlBash, StepOirInstall:
 				if _, ok := b.(backend.ScriptBackend); !ok {
 					return fmt.Errorf("backend %q does not support running ability scripts", b.Name())
 				}
@@ -83,10 +84,13 @@ func runStep(ctx context.Context, b backend.VmBackend, name, user string, step S
 			return fmt.Errorf("backend %q does not support installing system packages", b.Name())
 		}
 		return InstallPackages(ctx, root, name, step.Packages, stdout, stderr)
-	case StepCurlBash:
+	case StepCurlBash, StepOirInstall:
 		runner, ok := b.(backend.ScriptBackend)
 		if !ok {
 			return fmt.Errorf("backend %q does not support running ability scripts", b.Name())
+		}
+		if step.Kind == StepOirInstall {
+			return runner.RunScript(ctx, name, user, strings.NewReader(oirInstallScript(step.OirTool)), stdout, stderr)
 		}
 		script, err := ResolveScript(ctx, step.Source)
 		if err != nil {
@@ -96,4 +100,16 @@ func runStep(ctx context.Context, b backend.VmBackend, name, user string, step S
 	default:
 		return fmt.Errorf("unsupported step %q", step.Kind)
 	}
+}
+
+func oirInstallScript(tool string) string {
+	// Non-interactive shells may not have Oir's default install directory in PATH.
+	const script = `oir=$(type -P oir) || oir=${HOME:+"$HOME/.local/bin/oir"}
+if [[ ! -x "$oir" ]]; then
+    echo 'Oir not found for this guest user. Apply +seed for the same user or install Oir manually, then retry.' >&2
+    exit 127
+fi
+exec "$oir" i '%s'
+`
+	return fmt.Sprintf(script, strings.ReplaceAll(tool, "'", `'\''`))
 }

@@ -44,14 +44,16 @@ type Dependency struct {
 type StepKind string
 
 const (
-	StepCurlBash StepKind = "curlbash"
-	StepInstall  StepKind = "install"
+	StepCurlBash   StepKind = "curlbash"
+	StepInstall    StepKind = "install"
+	StepOirInstall StepKind = "oir-install"
 )
 
 type Step struct {
 	Kind     StepKind
 	Source   string
 	Packages []string
+	OirTool  string
 }
 
 // LoadCatalog parses the embedded definitions without running any recipes.
@@ -131,6 +133,13 @@ func parseRecipe(name string, nodes []kdly.Node) (Recipe, error) {
 			}
 			packages := strings.Fields(node.Properties[0].Value.Value)
 			recipe.Steps = append(recipe.Steps, Step{Kind: StepInstall, Packages: packages})
+		case StepOirInstall:
+			if len(node.Arguments) != 1 || !nonemptyString(node.Arguments[0]) ||
+				strings.HasPrefix(node.Arguments[0].Value, "-") || strings.ContainsRune(node.Arguments[0].Value, 0) ||
+				len(node.Properties) != 0 || len(node.Children) != 0 {
+				return Recipe{}, fmt.Errorf("recipe %q: oir-install requires one tool name and no properties or children", name)
+			}
+			recipe.Steps = append(recipe.Steps, Step{Kind: StepOirInstall, OirTool: node.Arguments[0].Value})
 		default:
 			return Recipe{}, fmt.Errorf("recipe %q: unknown step %q", name, node.Name)
 		}
