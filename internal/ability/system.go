@@ -35,6 +35,8 @@ var supportedSystems = map[string]struct {
 			"tar":             {Install: "tar"},
 			"gzip":            {Install: "gzip"},
 			"ca-certificates": {Install: "ca-certificates"},
+			"git":             {Install: "git"},
+			"vim":             {Install: "vim"},
 		},
 	},
 	"debian": {
@@ -45,6 +47,8 @@ var supportedSystems = map[string]struct {
 			"tar":             {Install: "tar"},
 			"gzip":            {Install: "gzip"},
 			"ca-certificates": {Install: "ca-certificates"},
+			"git":             {Install: "git"},
+			"vim":             {Install: "vim"},
 		},
 	},
 	"fedora": {
@@ -55,6 +59,8 @@ var supportedSystems = map[string]struct {
 			"tar":             {Install: "tar"},
 			"gzip":            {Install: "gzip"},
 			"ca-certificates": {Install: "ca-certificates"},
+			"git":             {Install: "git"},
+			"vim":             {Install: "vim-enhanced"},
 		},
 	},
 }
