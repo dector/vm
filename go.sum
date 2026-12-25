@@ -1,3 +1,5 @@
+github.com/dector/kdly v0.0.0-20261213085454-19c2a92adb68 h1:eQap9ff3gQdhWYibpABN3LvhHv4EYjwTxJ97NmYfrAQ=
+github.com/dector/kdly v0.0.0-20261213085454-19c2a92adb68/go.mod h1:n9ZLHZSOO9AWOZmI7yyV+RCx6YEpENwe/k6Tnnr3ZVk=
 github.com/stretchr/testify v1.12.1 h1:EuwCh5fleGS7H32xRwO3wRGT7DxrDhLAT6FF8MpWDWE=
 github.com/stretchr/testify v1.12.1/go.mod h1:MDEgiDPPsNp5cuIrHPPCyornHKgEVbtFUmoNlxoYthg=
 github.com/urfave/cli/v3 v3.16.1 h1:eGvYnvNLrxgVWURQ+0aPvNW1SmOETOjwaHYISJc+f3Y=
