@@ -2,8 +2,11 @@ package incus
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"io"
 	"os/exec"
+	"strings"
 
 	"vm/internal/backend"
 )
@@ -24,8 +27,33 @@ func (b Backend) Available() bool {
 	return err == nil
 }
 
-func (Backend) List(context.Context) ([]backend.Instance, error) {
-	return nil, backend.ErrListNotImplemented
+func (b Backend) List(ctx context.Context) ([]backend.Instance, error) {
+	out, err := backend.RunOutputCommand(exec.CommandContext(ctx, b.Name(), "list", "--format=json"))
+	if err != nil {
+		return nil, fmt.Errorf("list instances: %w", err)
+	}
+
+	var machines []struct {
+		Name   string
+		Type   string
+		Status string
+	}
+	if err := json.Unmarshal(out, &machines); err != nil {
+		return nil, fmt.Errorf("decode instance list: %w", err)
+	}
+	instances := make([]backend.Instance, 0, len(machines))
+	for _, machine := range machines {
+		kind := backend.Kind(machine.Type)
+		if machine.Type == "virtual-machine" {
+			kind = backend.KindVM
+		}
+		instances = append(instances, backend.Instance{
+			Name:  machine.Name,
+			Kind:  kind,
+			State: backend.State(strings.ToLower(machine.Status)),
+		})
+	}
+	return instances, nil
 }
 
 func (Backend) Exec(ctx context.Context, name string, terminal *backend.Terminal, args ...string) error {

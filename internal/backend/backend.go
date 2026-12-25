@@ -7,10 +7,7 @@ import (
 	"time"
 )
 
-var (
-	ErrListNotImplemented = errors.New("listing is not implemented")
-	ErrInstanceNotFound   = errors.New("instance not found")
-)
+var ErrInstanceNotFound = errors.New("instance not found")
 
 type Kind string
 

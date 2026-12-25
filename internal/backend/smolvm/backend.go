@@ -2,8 +2,11 @@ package smolvm
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"io"
 	"os/exec"
+	"strings"
 
 	"vm/internal/backend"
 )
@@ -24,8 +27,28 @@ func (b Backend) Available() bool {
 	return err == nil
 }
 
-func (Backend) List(context.Context) ([]backend.Instance, error) {
-	return nil, backend.ErrListNotImplemented
+func (b Backend) List(ctx context.Context) ([]backend.Instance, error) {
+	out, err := backend.RunOutputCommand(exec.CommandContext(ctx, b.Name(), "machine", "ls", "--json"))
+	if err != nil {
+		return nil, fmt.Errorf("list instances: %w", err)
+	}
+
+	var machines []struct {
+		Name  string
+		State string
+	}
+	if err := json.Unmarshal(out, &machines); err != nil {
+		return nil, fmt.Errorf("decode instance list: %w", err)
+	}
+	instances := make([]backend.Instance, 0, len(machines))
+	for _, machine := range machines {
+		instances = append(instances, backend.Instance{
+			Name:  machine.Name,
+			Kind:  backend.KindVM,
+			State: backend.State(strings.ToLower(machine.State)),
+		})
+	}
+	return instances, nil
 }
 
 func (Backend) Exec(ctx context.Context, name string, terminal *backend.Terminal, args ...string) error {
