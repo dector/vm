@@ -42,6 +42,7 @@ func New(deps Dependencies) *cli.Command {
 			create.New(deps.Backends),
 			lifecycle.NewUp(deps.Backends),
 			lifecycle.NewDown(deps.Backends),
+			lifecycle.NewDestroy(deps.Backends),
 			use.New(deps.Backends),
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
