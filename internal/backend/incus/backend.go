@@ -2,12 +2,15 @@ package incus
 
 import (
 	"context"
+	"io"
 	"os/exec"
 
 	"vm/internal/backend"
 )
 
 type Backend struct{}
+
+var _ backend.ScriptBackend = Backend{}
 
 func (Backend) Name() string {
 	return "incus"
@@ -29,4 +32,15 @@ func (Backend) Exec(ctx context.Context, name string, terminal *backend.Terminal
 	}
 	cmd := exec.CommandContext(ctx, "incus", append([]string{"exec", "--mode=" + mode, name, "--"}, args...)...)
 	return backend.RunExecCommand(cmd, terminal)
+}
+
+func (b Backend) RunScript(ctx context.Context, name, user string, script io.Reader, stdout, stderr io.Writer) error {
+	args := []string{"exec", "--mode=non-interactive", name, "--"}
+	if user != "" {
+		// Incus only accepts numeric IDs; runuser resolves the account and sets HOME in the guest.
+		args = append(args, "runuser", "--user="+user, "--")
+	}
+	cmd := exec.CommandContext(ctx, b.Name(), append(args, "bash", "-s")...)
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = script, stdout, stderr
+	return cmd.Run()
 }

@@ -12,6 +12,7 @@ import (
 	"vm/internal/commands/lifecycle"
 	"vm/internal/commands/ls"
 	"vm/internal/commands/shell"
+	"vm/internal/commands/use"
 )
 
 type Dependencies struct {
@@ -32,6 +33,7 @@ func New(deps Dependencies) *cli.Command {
 			shell.New(deps.Backends),
 			lifecycle.NewUp(deps.Backends),
 			lifecycle.NewDown(deps.Backends),
+			use.New(deps.Backends),
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			if cmd.Bool("version") {

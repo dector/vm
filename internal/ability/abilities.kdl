@@ -2,6 +2,6 @@ recipe "install-oir" {
     curlbash "dector.space/install/oir"
 }
 
-ability spark {
+ability seed {
     use recipe="install-oir"
 }
