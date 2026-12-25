@@ -28,11 +28,15 @@ type Ability struct {
 
 type StepKind string
 
-const StepCurlBash StepKind = "curlbash"
+const (
+	StepCurlBash StepKind = "curlbash"
+	StepInstall  StepKind = "install"
+)
 
 type Step struct {
-	Kind   StepKind
-	Source string
+	Kind     StepKind
+	Source   string
+	Packages []string
 }
 
 // LoadCatalog parses the embedded definitions without running any recipes.
@@ -96,13 +100,22 @@ func parseCatalog(input string) (Catalog, error) {
 func parseRecipe(name string, nodes []kdly.Node) (Recipe, error) {
 	recipe := Recipe{Name: name}
 	for _, node := range nodes {
-		if node.Name != string(StepCurlBash) {
+		switch StepKind(node.Name) {
+		case StepCurlBash:
+			if len(node.Arguments) != 1 || !nonemptyString(node.Arguments[0]) || len(node.Properties) != 0 || len(node.Children) != 0 {
+				return Recipe{}, fmt.Errorf("recipe %q: curlbash requires one non-empty source string and no properties or children", name)
+			}
+			recipe.Steps = append(recipe.Steps, Step{Kind: StepCurlBash, Source: node.Arguments[0].Value})
+		case StepInstall:
+			if len(node.Arguments) != 0 || len(node.Children) != 0 || len(node.Properties) != 1 ||
+				node.Properties[0].Key != "pkg" || !nonemptyString(node.Properties[0].Value) {
+				return Recipe{}, fmt.Errorf("recipe %q: install requires a non-empty pkg property and no arguments or children", name)
+			}
+			packages := strings.Fields(node.Properties[0].Value.Value)
+			recipe.Steps = append(recipe.Steps, Step{Kind: StepInstall, Packages: packages})
+		default:
 			return Recipe{}, fmt.Errorf("recipe %q: unknown step %q", name, node.Name)
 		}
-		if len(node.Arguments) != 1 || !nonemptyString(node.Arguments[0]) || len(node.Properties) != 0 || len(node.Children) != 0 {
-			return Recipe{}, fmt.Errorf("recipe %q: curlbash requires one non-empty source string and no properties or children", name)
-		}
-		recipe.Steps = append(recipe.Steps, Step{Kind: StepCurlBash, Source: node.Arguments[0].Value})
 	}
 	return recipe, nil
 }

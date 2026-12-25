@@ -1,7 +1,12 @@
+recipe "install-seed-packages" {
+    install pkg="bash curl tar gzip ca-certificates"
+}
+
 recipe "install-oir" {
     curlbash "dector.space/install/oir"
 }
 
 ability seed {
+    use recipe="install-seed-packages"
     use recipe="install-oir"
 }

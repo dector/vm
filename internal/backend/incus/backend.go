@@ -10,7 +10,10 @@ import (
 
 type Backend struct{}
 
-var _ backend.ScriptBackend = Backend{}
+var (
+	_ backend.RootCommandBackend = Backend{}
+	_ backend.ScriptBackend      = Backend{}
+)
 
 func (Backend) Name() string {
 	return "incus"
@@ -32,6 +35,18 @@ func (Backend) Exec(ctx context.Context, name string, terminal *backend.Terminal
 	}
 	cmd := exec.CommandContext(ctx, "incus", append([]string{"exec", "--mode=" + mode, name, "--"}, args...)...)
 	return backend.RunExecCommand(cmd, terminal)
+}
+
+func (b Backend) CommandOutput(ctx context.Context, name string, args ...string) ([]byte, error) {
+	flags := []string{"exec", "--mode=non-interactive", name, "--"}
+	return backend.RunOutputCommand(exec.CommandContext(ctx, b.Name(), append(flags, args...)...))
+}
+
+func (b Backend) RunRootCommand(ctx context.Context, name string, stdout, stderr io.Writer, args ...string) error {
+	flags := []string{"exec", "--mode=non-interactive", "--user=0", "--group=0", name, "--"}
+	cmd := exec.CommandContext(ctx, b.Name(), append(flags, args...)...)
+	cmd.Stdout, cmd.Stderr = stdout, stderr
+	return cmd.Run()
 }
 
 func (b Backend) RunScript(ctx context.Context, name, user string, script io.Reader, stdout, stderr io.Writer) error {

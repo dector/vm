@@ -2,6 +2,7 @@ package backend
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os/exec"
@@ -13,6 +14,18 @@ import (
 type ExecBackend interface {
 	VmBackend
 	Exec(ctx context.Context, name string, terminal *Terminal, args ...string) error
+}
+
+// OutputBackend captures stdout from a guest command without allocating a terminal.
+type OutputBackend interface {
+	VmBackend
+	CommandOutput(ctx context.Context, name string, args ...string) ([]byte, error)
+}
+
+// RootCommandBackend runs a non-interactive command as root inside the guest.
+type RootCommandBackend interface {
+	OutputBackend
+	RunRootCommand(ctx context.Context, name string, stdout, stderr io.Writer, args ...string) error
 }
 
 // ScriptBackend runs a Bash script from stdin without allocating a terminal.
@@ -43,4 +56,15 @@ func RunExecCommand(cmd *exec.Cmd, terminal *Terminal) error {
 		}
 	}
 	return err
+}
+
+func RunOutputCommand(cmd *exec.Cmd) ([]byte, error) {
+	out, err := cmd.Output()
+	var exit *exec.ExitError
+	if errors.As(err, &exit) {
+		if msg := strings.TrimSpace(string(exit.Stderr)); msg != "" {
+			return out, fmt.Errorf("%w: %s", err, msg)
+		}
+	}
+	return out, err
 }
