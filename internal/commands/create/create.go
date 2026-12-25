@@ -13,7 +13,7 @@ import (
 	"vm/internal/blueprint"
 )
 
-const argsUsage = "<name> (--on <backend> | --from <path-or-url> [--name <blueprint>]) [--image <image>] [--use <ability>] [--unuse <ability>] [--up]"
+const argsUsage = "<name> (--on <backend> | --from <path-or-url> [--name <blueprint>]) [--image <image>] [--use <ability>] [--unuse <ability>] [--install-optional] [--up]"
 
 func New(backends []backend.VmBackend) *cli.Command {
 	return &cli.Command{
@@ -28,6 +28,7 @@ func New(backends []backend.VmBackend) *cli.Command {
 			&cli.StringFlag{Name: "image", Usage: "Backend-native image reference (default: Fedora 45)"},
 			&cli.StringSliceFlag{Name: "use", Usage: "Enable an ability (repeatable)"},
 			&cli.StringSliceFlag{Name: "unuse", Usage: "Skip an ability, including the default seed (repeatable)"},
+			&cli.BoolFlag{Name: "install-optional", Usage: "Install optional ability dependencies"},
 			&cli.BoolFlag{Name: "up", Usage: "Leave the VM running after creation and provisioning"},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error { return run(ctx, cmd, backends) },
@@ -60,7 +61,7 @@ func run(ctx context.Context, cmd *cli.Command, backends []backend.VmBackend) er
 		if !ok {
 			return fmt.Errorf("backend %q does not support vm new", on)
 		}
-		plan, err := selectAbilities(bp, cmd.StringSlice("use"), cmd.StringSlice("unuse"))
+		plan, err := selectAbilities(bp, cmd.StringSlice("use"), cmd.StringSlice("unuse"), cmd.Bool("install-optional"))
 		if err != nil {
 			return err
 		}
@@ -69,7 +70,7 @@ func run(ctx context.Context, cmd *cli.Command, backends []backend.VmBackend) er
 		}
 		keepRunning := cmd.Bool("up")
 		var starter backend.LifecycleBackend
-		if keepRunning || len(plan.selected) != 0 {
+		if keepRunning || len(plan.selection.Roots) != 0 {
 			starter, ok = b.(backend.LifecycleBackend)
 			if !ok {
 				return fmt.Errorf("backend %q does not support starting VMs for vm new", on)

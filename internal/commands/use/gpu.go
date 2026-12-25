@@ -70,6 +70,23 @@ func applyGPU(ctx context.Context, catalog ability.Catalog, selected ability.Abi
 	return catalog.Apply(ctx, b, name, user, selected, stdout, stderr)
 }
 
+// A stopped VM is accepted by the GPU flow. Guest-only dependencies of
+// that flow also need a temporary boot, without changing its final state.
+func applyOnStoppedVM(ctx context.Context, instance info.Details, apply func() error) (err error) {
+	b, ok := instance.Backend.(backend.GPUBackend)
+	if !ok || instance.Kind != backend.KindVM || !isStopped(instance.State) {
+		return fmt.Errorf("instance %q must be running to apply an ability", instance.Name)
+	}
+	defer func() { err = errors.Join(err, restorePower(ctx, b, instance.Name, false)) }()
+	if err := b.Start(ctx, instance.Name); err != nil {
+		return fmt.Errorf("start VM for guest ability: %w", err)
+	}
+	if err := ability.WaitForGuest(ctx, b, instance.Name); err != nil {
+		return err
+	}
+	return apply()
+}
+
 func restorePower(ctx context.Context, b backend.LifecycleBackend, name string, running bool) error {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Minute)
 	defer cancel()

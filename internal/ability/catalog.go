@@ -22,9 +22,23 @@ type Recipe struct {
 }
 
 type Ability struct {
-	Name        string
-	RecipeNames []string
-	ShareGPU    bool
+	Name         string
+	RecipeNames  []string
+	Dependencies []Dependency
+	ShareGPU     bool
+}
+
+type DependencyKind string
+
+const (
+	Require   DependencyKind = "require"
+	Recommend DependencyKind = "recommend"
+	Optional  DependencyKind = "optional"
+)
+
+type Dependency struct {
+	Name string
+	Kind DependencyKind
 }
 
 type StepKind string
@@ -95,6 +109,9 @@ func parseCatalog(input string) (Catalog, error) {
 			}
 		}
 	}
+	if err := catalog.validateDependencies(); err != nil {
+		return Catalog{}, err
+	}
 	return catalog, nil
 }
 
@@ -123,7 +140,20 @@ func parseRecipe(name string, nodes []kdly.Node) (Recipe, error) {
 
 func parseAbility(name string, nodes []kdly.Node) (Ability, error) {
 	ability := Ability{Name: name}
+	seenDeps := make(map[string]bool)
 	for _, node := range nodes {
+		if node.Name == "depends" {
+			dep, err := parseDependency(node)
+			if err != nil {
+				return Ability{}, fmt.Errorf("ability %q: %w", name, err)
+			}
+			if seenDeps[dep.Name] {
+				return Ability{}, fmt.Errorf("ability %q: duplicate dependency %q", name, dep.Name)
+			}
+			seenDeps[dep.Name] = true
+			ability.Dependencies = append(ability.Dependencies, dep)
+			continue
+		}
 		if node.Name == "share-gpu" {
 			if ability.ShareGPU || len(node.Arguments) != 0 || len(node.Properties) != 0 || len(node.Children) != 0 {
 				return Ability{}, fmt.Errorf("ability %q: share-gpu can appear once and takes no arguments, properties or children", name)
@@ -141,6 +171,35 @@ func parseAbility(name string, nodes []kdly.Node) (Ability, error) {
 		ability.RecipeNames = append(ability.RecipeNames, node.Properties[0].Value.Value)
 	}
 	return ability, nil
+}
+
+func parseDependency(node kdly.Node) (Dependency, error) {
+	var dep Dependency
+	if len(node.Arguments) != 0 || len(node.Children) != 0 || len(node.Properties) != 2 {
+		return dep, fmt.Errorf("depends requires on and as properties and no arguments or children")
+	}
+	for _, prop := range node.Properties {
+		if !nonemptyString(prop.Value) {
+			return dep, fmt.Errorf("depends property %q must be a non-empty string", prop.Key)
+		}
+		switch prop.Key {
+		case "on":
+			dep.Name = prop.Value.Value
+		case "as":
+			dep.Kind = DependencyKind(prop.Value.Value)
+		default:
+			return dep, fmt.Errorf("unknown depends property %q", prop.Key)
+		}
+	}
+	if dep.Name == "" || dep.Kind == "" {
+		return dep, fmt.Errorf("depends requires one on property and one as property")
+	}
+	switch dep.Kind {
+	case Require, Recommend, Optional:
+		return dep, nil
+	default:
+		return dep, fmt.Errorf("unknown dependency kind %q; expected require, recommend, or optional", dep.Kind)
+	}
 }
 
 func nonemptyString(value kdly.Value) bool {

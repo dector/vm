@@ -22,7 +22,8 @@ func New(backends []backend.VmBackend) *cli.Command {
 		ArgsUsage: argsUsage,
 		Flags: []cli.Flag{
 			&cli.StringFlag{Name: "user", Usage: "Run installer scripts as this guest user (default: same as vm shell); system packages use guest root"},
-			&cli.BoolFlag{Name: "restart", Usage: "Allow stopping and restarting a running VM if the ability requires it"},
+			&cli.BoolFlag{Name: "restart", Usage: "Allow stopping and restarting a running VM if an ability needs it"},
+			&cli.BoolFlag{Name: "install-optional", Usage: "Install optional ability dependencies"},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error { return run(ctx, cmd, backends) },
 	}
@@ -30,12 +31,12 @@ func New(backends []backend.VmBackend) *cli.Command {
 
 func run(ctx context.Context, cmd *cli.Command, backends []backend.VmBackend) error {
 	if cmd.Args().Len() != 2 {
-		return fmt.Errorf("usage: vm use [--user <user>] [--restart] %s", argsUsage)
+		return fmt.Errorf("usage: vm use [--user <user>] [--restart] [--install-optional] %s", argsUsage)
 	}
-	target, selection := cmd.Args().First(), cmd.Args().Get(1)
-	name, ok := strings.CutPrefix(selection, "+")
+	target, requested := cmd.Args().First(), cmd.Args().Get(1)
+	name, ok := strings.CutPrefix(requested, "+")
 	if !ok || name == "" {
-		return fmt.Errorf("expected +<ability>, got %q", selection)
+		return fmt.Errorf("expected +<ability>, got %q", requested)
 	}
 	user := cmd.String("user")
 	if cmd.IsSet("user") && strings.TrimSpace(user) == "" {
@@ -55,15 +56,31 @@ func run(ctx context.Context, cmd *cli.Command, backends []backend.VmBackend) er
 	if err != nil {
 		return err
 	}
-	if selected.ShareGPU {
-		if err := catalog.CheckBackend(instance.Backend, selected); err != nil {
-			return err
-		}
-		return applyGPU(ctx, catalog, selected, instance, user, cmd.Bool("restart"), cmd.Writer, cmd.ErrWriter)
-	}
-	if instance.State != backend.StateRunning {
+	if !selected.ShareGPU && instance.State != backend.StateRunning {
 		return fmt.Errorf("instance %q must be running to apply an ability", target)
 	}
 
-	return catalog.Apply(ctx, instance.Backend, instance.Name, user, selected, cmd.Writer, cmd.ErrWriter)
+	selection := ability.Selection{Catalog: catalog, Roots: []string{name}, InstallOptional: cmd.Bool("install-optional")}
+	check := func(a ability.Ability) error { return catalog.CheckBackend(instance.Backend, a) }
+	appliedGPU := false
+	return selection.Run(ctx, check, func(a ability.Ability) error {
+		if a.ShareGPU {
+			if appliedGPU {
+				details, err := instance.Backend.Info(ctx, instance.Name)
+				if err != nil {
+					return err
+				}
+				instance.InstanceDetails = details
+			}
+			appliedGPU = true
+			return applyGPU(ctx, catalog, a, instance, user, cmd.Bool("restart"), cmd.Writer, cmd.ErrWriter)
+		}
+		apply := func() error {
+			return catalog.Apply(ctx, instance.Backend, instance.Name, user, a, cmd.Writer, cmd.ErrWriter)
+		}
+		if instance.State == backend.StateRunning {
+			return apply()
+		}
+		return applyOnStoppedVM(ctx, instance, apply)
+	}, cmd.ErrWriter)
 }

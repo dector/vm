@@ -14,18 +14,23 @@ import (
 )
 
 type abilityPlan struct {
-	catalog  ability.Catalog
-	selected []ability.Ability
+	selection ability.Selection
+	preflight map[string]error
+	sharesGPU bool
 }
 
-func selectAbilities(bp blueprint.Blueprint, enable, disable []string) (abilityPlan, error) {
+func selectAbilities(bp blueprint.Blueprint, enable, disable []string, installOptional bool) (abilityPlan, error) {
 	catalog, err := ability.LoadCatalog()
 	if err != nil {
 		return abilityPlan{}, err
 	}
-	plan := abilityPlan{catalog: catalog}
+	plan := abilityPlan{
+		selection: ability.Selection{
+			Catalog: catalog, Disabled: make(map[string]bool), InstallOptional: installOptional,
+		},
+		preflight: make(map[string]error),
+	}
 	var order []string
-	enabled := make(map[string]bool)
 	set := func(name string, value bool) error {
 		if _, ok := catalog.Abilities[name]; !ok {
 			return fmt.Errorf("unknown ability %q", name)
@@ -33,7 +38,11 @@ func selectAbilities(bp blueprint.Blueprint, enable, disable []string) (abilityP
 		if value && !slices.Contains(order, name) {
 			order = append(order, name)
 		}
-		enabled[name] = value
+		if value {
+			delete(plan.selection.Disabled, name)
+		} else {
+			plan.selection.Disabled[name] = true
+		}
 		return nil
 	}
 	if err := set("seed", true); err != nil {
@@ -60,41 +69,57 @@ func selectAbilities(bp blueprint.Blueprint, enable, disable []string) (abilityP
 		}
 	}
 	for _, name := range order {
-		if enabled[name] {
-			plan.selected = append(plan.selected, catalog.Abilities[name])
+		if !plan.selection.Disabled[name] {
+			plan.selection.Roots = append(plan.selection.Roots, name)
 		}
 	}
 	return plan, nil
 }
 
-func (p abilityPlan) sharesGPU() bool {
-	return slices.ContainsFunc(p.selected, func(a ability.Ability) bool { return a.ShareGPU })
-}
-
-func (p abilityPlan) checkBackend(ctx context.Context, b backend.VmBackend) error {
-	for _, selected := range p.selected {
-		if err := p.catalog.CheckBackend(b, selected); err != nil {
-			return fmt.Errorf("ability %q: %w", selected.Name, err)
+func (p *abilityPlan) checkBackend(ctx context.Context, b backend.VmBackend) error {
+	check := func(selected ability.Ability) error {
+		err := p.selection.Catalog.CheckBackend(b, selected)
+		if err == nil && selected.ShareGPU {
+			if gpuErr := b.(backend.GPUBackend).CheckGPU(ctx); gpuErr != nil {
+				err = fmt.Errorf("GPU preflight: %w", gpuErr)
+			}
 		}
+		p.preflight[selected.Name] = err
+		return err
 	}
-	if p.sharesGPU() {
-		if err := b.(backend.GPUBackend).CheckGPU(ctx); err != nil {
-			return fmt.Errorf("GPU preflight: %w", err)
-		}
+	ready := func(selected ability.Ability) error {
+		p.sharesGPU = p.sharesGPU || selected.ShareGPU
+		return nil
 	}
-	return nil
+	return p.selection.Run(ctx, check, ready, nil)
 }
 
 func (p abilityPlan) provision(ctx context.Context, b backend.LifecycleBackend, name string, keepRunning bool, stdout, stderr io.Writer) (err error) {
-	if p.sharesGPU() {
-		if err := ability.ConfigureGPU(ctx, b.(backend.GPUBackend), name); err != nil {
+	var gpuErr error
+	check := func(selected ability.Ability) error {
+		if err := p.preflight[selected.Name]; err != nil {
 			return err
 		}
-		defer func() {
-			if err != nil {
-				err = fmt.Errorf("GPU is configured but setup did not finish: %w", err)
+		if selected.ShareGPU {
+			return gpuErr
+		}
+		return nil
+	}
+	if p.sharesGPU {
+		// GPU configuration must happen before the first boot. Check whether a
+		// configuration failure is fatal before we start provisioning the guest.
+		gpuErr = ability.ConfigureGPU(ctx, b.(backend.GPUBackend), name)
+		if gpuErr != nil {
+			if err := p.selection.Run(ctx, check, nil, nil); err != nil {
+				return err
 			}
-		}()
+		} else {
+			defer func() {
+				if err != nil {
+					err = fmt.Errorf("GPU is configured but setup did not finish: %w", err)
+				}
+			}()
+		}
 	}
 	if !keepRunning {
 		defer func() {
@@ -109,7 +134,7 @@ func (p abilityPlan) provision(ctx context.Context, b backend.LifecycleBackend, 
 	if err := b.Start(ctx, name); err != nil {
 		return fmt.Errorf("start VM: %w", err)
 	}
-	if len(p.selected) == 0 {
+	if len(p.selection.Roots) == 0 {
 		return nil
 	}
 	if guest, ok := b.(backend.OutputBackend); ok {
@@ -117,10 +142,7 @@ func (p abilityPlan) provision(ctx context.Context, b backend.LifecycleBackend, 
 			return err
 		}
 	}
-	for _, selected := range p.selected {
-		if err := p.catalog.Apply(ctx, b, name, "", selected, stdout, stderr); err != nil {
-			return fmt.Errorf("ability %q: %w", selected.Name, err)
-		}
-	}
-	return nil
+	return p.selection.Run(ctx, check, func(selected ability.Ability) error {
+		return p.selection.Catalog.Apply(ctx, b, name, "", selected, stdout, stderr)
+	}, stderr)
 }
