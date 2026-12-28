@@ -20,7 +20,7 @@ func New(backends []backend.VmBackend) *cli.Command {
 	return &cli.Command{
 		Name:        "use",
 		Usage:       "Apply an ability to a VM or container",
-		Description: "Use +ai on a running SmolVM to install pwk and configure pwkd interactively for boot.",
+		Description: "Use +ai on a running SmolVM to install pwk and global agent instructions, and configure pwkd interactively for boot.",
 		ArgsUsage:   argsUsage,
 		Flags: []cli.Flag{
 			&cli.StringFlag{Name: "user", Usage: "Run installer scripts as this guest user (default: same as vm shell); system packages use guest root"},
